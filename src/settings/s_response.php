@@ -340,6 +340,11 @@ class Response_SettingParser extends SettingParser {
                 $mi->pos1 = $wlpos;
                 $mi->pos2 = $wlpos + 11;
             }
+            if ($rrd->instructions !== null) {
+                Messages_SettingParser::crosscheck_expansion($sv, "response/{$ctr}/instructions", function () use ($sv, $rrd) {
+                    return $rrd->instructions_ftext($sv->conf);
+                });
+            }
         }
     }
 }

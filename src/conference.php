@@ -6058,7 +6058,7 @@ class Conf {
         }
         if ($this->_fmt_override_names !== null) {
             foreach ($this->_fmt_override_names as $id) {
-                $this->_fmt->define_override(substr($id, 4), $this->settingTexts[$id]);
+                $this->_fmt->define_override(substr($id, 4), "<6>" . $this->settingTexts[$id]);
             }
             $this->_fmt_override_names = null;
         }

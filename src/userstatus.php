@@ -2001,7 +2001,7 @@ class UserStatus extends MessageSet {
     }
 
     static function print_collaborators(UserStatus $us) {
-        $cd = $us->conf->_i("conflictdef");
+        $cd = $us->conf->_i5("conflictdef");
         $us->cs()->add_section_class("w-text")->print_start_section();
         echo '<h3 class="', $us->control_class("collaborators", "form-h field-title"), '"><label for="collaborators">Collaborators and other affiliations</label></h3>', "\n",
             "<p>List potential conflicts of interest one per line, using parentheses for affiliations and institutions. We may use this information when assigning reviews.<br>Examples: “Ping Yen Zhang (INRIA)”, “All (University College London)”</p>";

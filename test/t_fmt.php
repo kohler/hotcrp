@@ -153,6 +153,14 @@ class Fmt_Tester {
         $ms->define_template("company2", "<5>Sanford &amp; Sons");
         xassert_eqq($ms->_("<0>{company1} and {company2}"), "<0>Fortnum & Mason and Sanford & Sons");
         xassert_eqq($ms->_("<5>{company1} and {company2}"), "<5>Fortnum &amp; Mason and Sanford &amp; Sons");
+
+        // templates expand values in their own format
+        $ms->define("plain", FmtItem::make_template("<0>{a} rocks", FmtItem::EXPAND_ALL));
+        $ms->define("html", FmtItem::make_template("<5>{a} <b>rocks</b>", FmtItem::EXPAND_ALL));
+        $a = new FmtArg("a", "R&B", 0);
+        xassert_eqq($ms->_("<5>{plain}", $a), "<5>R&amp;B rocks");
+        xassert_eqq($ms->_("<0>{html}", $a), "<0>R&B **rocks**");
+        xassert_eqq($ms->_("<5>%plain%", $a), "<5>R&amp;B rocks");
     }
 
     function test_humanize_url() {
@@ -232,6 +240,35 @@ class Fmt_Tester {
         $ms = new Fmt;
         xassert_eqq($ms->_("{:plural Hello}", 0), "Hellos");
         xassert_eqq($ms->_("{:plural Hello}", 1), "Hello");
+        xassert_eqq($ms->_("{:plural can't}", 2), "can'ts");
+        // the plural word has the message's format
+        $ms->define_template("company", "<0>Fortnum & Mason");
+        xassert_eqq($ms->_("<5>{0:plural {company}}", new FmtArg(0, 2, 0)), "<5>Fortnum &amp; Masons");
+        xassert_eqq($ms->_("<0>{0:plural {company}}", new FmtArg(0, [1, 2], 5)), "<0>Fortnum & Masons");
+        // plural words are text
+        xassert_eqq($ms->_("{:plural <b>dog</b>}", 2), "ERROR");
+        xassert_eqq($ms->_("{:plural say \"hi\"}", 2), "ERROR");
+        xassert_eqq($ms->_("{:plural a&amp;b}", [1, 2]), "ERROR");
+    }
+
+    function test_error_handler() {
+        $ms1 = new Fmt;
+        $ms2 = new Fmt;
+        $errors = [];
+        $h = function ($ftext) use (&$errors) {
+            $errors[] = $ftext;
+        };
+        xassert_eqq($ms1->swap_error_handler($h), null);
+        xassert_eqq($ms1->_("{:plural dog}", 2), "dogs");
+        xassert_eqq($errors, []);
+        xassert_eqq($ms1->_("{:bogus}", 2), "ERROR");
+        xassert_eqq($ms1->_("{:plural <b>dog</b>}", 2), "ERROR");
+        xassert_eqq($errors, ["<0>unknown format specification :bogus", "<0>:plural <b>dog</b> expected text"]);
+        xassert_eqq($ms2->_("{:bogus}", 2), "ERROR");
+        xassert_eqq(count($errors), 2);
+        xassert_eqq($ms1->swap_error_handler(null), $h);
+        xassert_eqq($ms1->_("{:bogus}", 2), "ERROR");
+        xassert_eqq(count($errors), 2);
     }
 
     function test_plural_template() {
@@ -248,6 +285,57 @@ class Fmt_Tester {
         xassert_eqq($ms->_("{:j}", null), "null");
         xassert_eqq($ms->_("<5>{:j}", "&"), "<5>&quot;&amp;&quot;");
         xassert_eqq($ms->_("<5>{:jx}", 1), "<5>0x1");
+    }
+
+    function test_format6_overrides() {
+        $ms = new Fmt;
+        $ms->define("site", FmtItem::make_template("<0>https://x.org/?a=1&b=2", FmtItem::EXPAND_NONE));
+        $ms->addj(["in" => "inner", "out" => "default", "template" => true]);
+        // expansions stay format 6, with plain-text values escaped
+        $ms->define_override("link", "<6><a href=\"{site}/p\">{x:j}</a>");
+        xassert_eqq($ms->_i("link", new FmtArg("x", "x")), "<6><a href=\"https://x.org/?a=1&amp;b=2/p\">&quot;x&quot;</a>");
+        // they become HTML only when cleaned as a whole
+        $ms->define_override("inner", "<6>onerror=alert(1)");
+        $ms->define_override("outer", "<6><img src=\"x\" {inner}>");
+        xassert_eqq($ms->_i("outer"), "<6><img src=\"x\" onerror=alert(1)>");
+        xassert_eqq(Ftext::as(5, $ms->_i("outer")), "&lt;img src=&quot;x&quot; onerror=alert(1)&gt;");
+        $ms->define_override("outer", "<6><img src=\"x\" %inner%>");
+        xassert_eqq(Ftext::as(5, $ms->_i("outer")), "&lt;img src=&quot;x&quot; onerror=alert(1)&gt;");
+        $ms->define_override("inner", "<6><i>in</i>");
+        $ms->define_override("outer", "<6>{inner} %inner%");
+        xassert_eqq(Ftext::as(5, $ms->_i("outer")), "<i>in</i> <i>in</i>");
+        // format-6 values in other formats are cleaned on insertion
+        xassert_eqq($ms->_("<5>[{inner}]"), "<5>[<i>in</i>]");
+        xassert_eqq($ms->_("<0>[{inner}]"), "<0>[*in*]");
+        // overrides without a format expand as before
+        $ms->define_override("plain", "{site}");
+        xassert_eqq($ms->_i("plain"), "https://x.org/?a=1&b=2");
+    }
+
+    function test_format6_conversions() {
+        xassert_eqq(Ftext::convert_to(5, 6, "<i>x</i>"), "<i>x</i>");
+        xassert_eqq(Ftext::convert_to(5, 6, "<b onclick=\"x\">y</b>"), "&lt;b onclick=&quot;x&quot;&gt;y&lt;/b&gt;");
+        xassert_eqq(Ftext::convert_to(null, 6, "<b onclick=\"x\">y</b>"), "&lt;b onclick=&quot;x&quot;&gt;y&lt;/b&gt;");
+        xassert_eqq(Ftext::convert_to(0, 6, "<i>x</i>"), "*x*");
+        xassert_eqq(Ftext::convert_to(6, 0, "<x>"), "&lt;x&gt;");
+        xassert_eqq(Ftext::convert_to(6, 5, "<i>x</i>"), "<i>x</i>");
+        xassert_eqq(Ftext::as(5, "<6><script>x</script>"), "&lt;script&gt;x&lt;/script&gt;");
+        xassert_eqq(Ftext::concat("<5><b>a</b>", "<6><i onclick=\"x\">b</i>"),
+            "<5><b>a</b>&lt;i onclick=&quot;x&quot;&gt;b&lt;/i&gt;");
+        // without format-5 parts, the result stays format 6
+        xassert_eqq(Ftext::concat("<6><b>a</b>", "<0>x < y", "z & w"),
+            "<6><b>a</b>x &lt; yz &amp; w");
+        xassert_eqq(Ftext::as(5, Ftext::concat("<6><b>a</b>", "<0>x < y")),
+            "<b>a</b>x &lt; y");
+        xassert_eqq(Ftext::concat("<0>x < y", "<6><b>a</b>"), "<6>x &lt; y<b>a</b>");
+    }
+
+    function test_components_require_arrays() {
+        $ms = new Fmt;
+        $ms->define_template("tpl", "<b>x</b>");
+        xassert_eqq($ms->_("{tpl[0]}"), "{tpl[0]}");
+        xassert_eqq($ms->_("{0[1]}", "abc"), "{0[1]}");
+        xassert_eqq($ms->_("{0[1]}", ["a", "b"]), "b");
     }
 
     function test_home_review_summary() {

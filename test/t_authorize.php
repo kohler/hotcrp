@@ -2142,8 +2142,9 @@ class Authorize_Tester {
             try {
                 $meth->invoke($ap);
             } finally {
-                return ob_get_clean();
+                $t = ob_get_clean();
             }
+            return $t;
         };
 
         // a loopback destination is described as the user's own computer

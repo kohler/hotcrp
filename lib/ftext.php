@@ -3,6 +3,9 @@
 // Copyright (c) 2006-2025 Eddie Kohler; see LICENSE.
 
 class Ftext {
+    /** @var array<string,string> */
+    static private $clean_html_cache = [];
+
     /** @param ?string $s
      * @return int|false */
     static function is_ftext($s) {
@@ -65,14 +68,43 @@ class Ftext {
         return "<{$default_format}>{$s}";
     }
 
+    /** Return format-6 text `$s` as clean format-5 HTML.
+     *
+     * Format 6 is HTML that has not been cleaned in its final form, such as
+     * the expansion of a message setting. It becomes HTML only through
+     * `CleanHTML`; if cleaning fails, the result is escaped text.
+     * @param string $s
+     * @return string */
+    static function clean_html($s) {
+        if (($t = self::$clean_html_cache[$s] ?? null) === null) {
+            if (count(self::$clean_html_cache) > 1000) {
+                self::$clean_html_cache = [];
+            }
+            $t = (new CleanHTML(CleanHTML::CLEAN_FIX))->clean($s);
+            $t = $t ?? htmlspecialchars($s);
+            self::$clean_html_cache[$s] = $t;
+        }
+        return $t;
+    }
+
     /** @param ?int $to_format
      * @param ?int $from_format
      * @param string $s
      * @return string */
     static function convert_to($to_format, $from_format, $s) {
-        if (($from_format ?? $to_format) === ($to_format ?? $from_format)) {
+        if ($to_format === null && $from_format !== 6) {
             return $s;
-        } else if ($from_format === 5 && $to_format !== 5) {
+        }
+        if ($from_format === 6 && $to_format !== 6) {
+            $s = self::clean_html($s);
+            $from_format = 5;
+        }
+        if ($from_format === null
+            || $to_format === null
+            || $from_format === $to_format) {
+            return $s;
+        }
+        if ($from_format === 5 && $to_format !== 5 && $to_format !== 6) {
             // XXX <p>, <ul>, <ol>
             $liststack = [];
             return html_entity_decode(preg_replace_callback('/<\s*+(\/?)\s*+(a|b|i|u|strong|em|code|samp|pre|tt|span|br|ul|ol|li|dl|dt|dd)(?=[>\s])(?:[^>"\']|"[^"]*+"|\'[^\']*+\')*+>/i',
@@ -139,7 +171,8 @@ class Ftext {
                         return "";
                     }
                 }, $s), ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML5, "UTF-8");
-        } else if ($from_format !== 5 && $to_format === 5) {
+        }
+        if ($from_format !== 5 && ($to_format === 5 || $to_format === 6)) {
             return htmlspecialchars($s, ENT_QUOTES);
         }
         return $s;
@@ -165,24 +198,30 @@ class Ftext {
         $parses = [];
         $format = null;
         foreach ($ftexts as $ftext) {
-            $parses[] = $parse = self::parse($ftext);
-            if ($format === null || $parse[0] === 5) {
+            $parse = self::parse($ftext);
+            $parses[] = $parse;
+            if ($format === null
+                || $parse[0] === 5
+                || ($parse[0] === 6 && $format !== 5)) {
                 $format = $parse[0];
             }
         }
         $ts = [];
+        if ($format !== null) {
+            $ts[] = "<{$format}>";
+        }
         foreach ($parses as $parse) {
-            if ($parse[0] !== 5 && $format === 5) {
+            if ($format === 5 && $parse[0] === 6) {
+                $ts[] = self::clean_html($parse[1]);
+            } else if (($format === 5 || $format === 6)
+                       && $parse[0] !== 5
+                       && $parse[0] !== 6) {
                 $ts[] = htmlspecialchars($parse[1], ENT_QUOTES);
             } else {
                 $ts[] = $parse[1];
             }
         }
-        if ($format !== null) {
-            return "<{$format}>" . join("", $ts);
-        } else {
-            return join("", $ts);
-        }
+        return join("", $ts);
     }
 
     /** @param string $separator

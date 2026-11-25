@@ -577,7 +577,7 @@ class CleanHTML {
             if ($q === $len) {
                 return [false, $q];
             }
-            return [html_entity_decode(substr($t, $p + 1, $q - $p - 1), ENT_HTML5), $q + 1];
+            return [html_entity_decode(substr($t, $p + 1, $q - $p - 1), ENT_QUOTES | ENT_HTML5), $q + 1];
         } else if (ctype_alnum($ch) || $ch === "_" || $ch === "-") {
             $q = $p + 1 + strspn($t, "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_", $p + 1);
             return [substr($t, $p, $q - $p), $q];

@@ -106,12 +106,18 @@ class ResponseRound {
         return $this->unnamed ? "response" : $this->name . "response";
     }
 
-    /** @return string */
-    function instructions(Conf $conf) {
+    /** Return the expanded instructions as Ftext.
+     * @return string */
+    function instructions_ftext(Conf $conf) {
         $wl = new FmtArg("wordlimit", $this->wordlimit);
         if ($this->instructions !== null) {
-            return $conf->_x($this->instructions, $wl);
+            return $conf->_x("<6>{$this->instructions}", $wl);
         }
         return $conf->_i("resp_instrux", $wl) ?? "";
+    }
+
+    /** @return string */
+    function instructions(Conf $conf) {
+        return Ftext::as(5, $this->instructions_ftext($conf));
     }
 }

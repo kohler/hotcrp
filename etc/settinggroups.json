@@ -74,6 +74,10 @@
             "preference_instructions"
         ]
     },
+    {
+        "name": "__crosscheck/messages", "order": 200,
+        "crosscheck_function": "Messages_SettingParser::crosscheck"
+    },
 
 
     {

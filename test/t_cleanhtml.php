@@ -21,6 +21,18 @@ class CleanHTML_Tester {
         xassert_eqq($chtml->clean("<i><![CDATA[<alert>]]></i>"), "<i>&lt;alert&gt;</i>");
     }
 
+    function test_attribute_entities() {
+        $chtml = CleanHTML::basic();
+        xassert_eqq($chtml->clean('<b title="&quot;x&quot; it&#39;s &lt;y&gt; &amp;">x</b>'),
+            '<b title="&quot;x&quot; it&#039;s &lt;y&gt; &amp;">x</b>');
+        xassert_eqq($chtml->clean('<b title=\'say "hi"\'>x</b>'), '<b title="say &quot;hi&quot;">x</b>');
+        // cleaned text cleans to itself
+        foreach (['<b title="&quot;x&quot;">x</b>', '<b title="&amp;quot;x">x</b>'] as $s) {
+            $t = $chtml->clean($s);
+            xassert_eqq($chtml->clean($t), $t);
+        }
+    }
+
     function test_comments() {
         $chtml = CleanHTML::basic();
         xassert_eqq($chtml->clean('<!-->'), null);
