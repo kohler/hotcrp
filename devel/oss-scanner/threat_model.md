@@ -268,8 +268,19 @@ the database first.
   the viewer can already obtain another way, leaks visible only to PC members
   about non-sensitive metadata, and timing channels that require many requests.
 
+**Conflicted chairs.** Chair conflicts are safeguards. A chair can always regain
+access to a conflicted paper by removing its administrator, clearing the
+conflict, or creating another chair account; these actions are logged. A route
+allowing a chair to deliberately reach a conflicted paper's reviews, comments,
+decision, or tags is therefore **low severity**, even if it leaves no log entry.
+It is **medium** if the information reaches a chair who did not seek it, such as
+through an ordinary paper list, search, or notification, since honest chairs
+rely on conflicts to keep that information out of view. A chair's scoped API
+token, and the boundary between conferences, are rated as for any other
+principal.
+
 Timing channels are expected and inevitable, and HotCRP does not aim to close
-them all: for example, search uses SQL prefilters that only approximate
+them all. For example, search uses SQL prefilters that only approximate
 permission checks, so response times can depend on hidden data. Timing reports
 are welcome, rated as above, but should not be the only focus.
 
@@ -287,7 +298,8 @@ reporting them.
   for conferences they chair; a chair must not be able to take over an account
   on another conference (e.g. in a cdb setting). (2) Conflicted chairs have
   limited rights to papers that have a specific paper administrator assigned;
-  only removing the administrator will regrant the usual rights. (3) Chairs
+  only removing the administrator will regrant the usual rights. Bypasses are
+  in scope but rated low or medium (see "Severity ratings"). (3) Chairs
   should not be able to deanonymize *review tokens*, which designate reviews
   unassociated with any account.
 - Administrative actions by track managers and paper administrators over the
