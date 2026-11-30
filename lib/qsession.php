@@ -15,29 +15,36 @@ class Qsession {
     /** @var array<string,mixed> */
     protected $sv = [];
 
-    function maybe_open() {
+    /** Open the session named by the request’s cookie, if there is one.
+     * A session belongs to the session name under which it was opened;
+     * `$conf`’s `sessionUpgrade` option names another session name whose
+     * sessions are accepted and bound to this one.
+     * @return bool */
+    function maybe_open(?Conf $conf = null) {
         if (!$this->sopen && isset($_COOKIE[session_name()])) {
-            $this->open();
+            $this->opentype = 0;
+            $this->handle_open($conf);
         }
         return $this->sopen;
     }
 
     function open() {
         $this->opentype = 0;
-        $this->handle_open();
+        $this->handle_open(null);
     }
 
     function open_new_sid() {
         $this->opentype = 1;
-        $this->handle_open();
+        $this->handle_open(null);
     }
 
     function reopen() {
         $this->opentype = 2;
-        $this->handle_open();
+        $this->handle_open(null);
     }
 
-    function handle_open() {
+    /** @param ?Conf $conf */
+    private function handle_open($conf) {
         if ($this->opentype !== 1 && $this->sopen) {
             return;
         }
@@ -61,10 +68,10 @@ class Qsession {
             }
         }
 
-        // reset session while reopened, empty [session fixation], or long
-        // deleted
+        // reset session while reopened, empty [session fixation], long
+        // deleted, or belonging to another session name
         if ($this->sid === $cookie_sid
-            && !$this->check_reopen()) {
+            && !$this->check_reopen($sn, $conf)) {
             $this->assign_fail();
             return;
         }
@@ -77,25 +84,39 @@ class Qsession {
                 UpdateSession::run($this);
             }
         }
+        if ($this->get("sn") !== $sn) {
+            $this->set("sn", $sn);
+        }
         if (!$this->has("deletedat")
             && ($this->get("u") || $this->sid !== $cookie_sid)) {
             $this->refresh();
         }
     }
 
-    /** @return bool */
-    private function check_reopen() {
+    /** @param string $sn
+     * @param ?Conf $conf
+     * @return bool */
+    private function check_reopen($sn, $conf) {
         $tries = 0;
         while (true) {
             $curv = $this->all();
+            $foreign = isset($curv["sn"])
+                && $sn !== $curv["sn"]
+                && (!$conf
+                    || !($upgrade_sn = $conf->opt("sessionUpgrade"))
+                    || make_session_name($conf, $upgrade_sn) !== $curv["sn"]);
             if (($this->opentype !== 1 || $tries > 0)
                 && (!empty($curv) || $tries > 0)
-                && !isset($curv["deletedat"])) {
+                && !isset($curv["deletedat"])
+                && !$foreign) {
                 return true;
             }
             ++$tries;
 
-            if (isset($curv["deletedat"])) {
+            if ($foreign) {
+                // another session name: leave as is, transfer nothing
+                $transfer = false;
+            } else if (isset($curv["deletedat"])) {
                 // recently deleted: serve as is
                 if ($curv["deletedat"] >= Conf::$now - 30
                     && $this->opentype !== 1) {

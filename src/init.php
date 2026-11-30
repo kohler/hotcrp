@@ -365,7 +365,7 @@ function initialize_user($qreq, $kwarg = null) {
     } else if ($qsessionf) {
         $qreq->set_qsession(call_user_func($qsessionf, $conf, $qreq));
     }
-    $qreq->qsession()->maybe_open();
+    $qreq->qsession()->maybe_open($conf);
 
     // determine desired account
     $us = Contact::session_emails($qreq);

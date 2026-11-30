@@ -353,7 +353,7 @@ class LoginHelper {
      * @return Contact */
     static function logout(Contact $user, Qrequest $qreq, $explicit) {
         $qsess = $qreq->qsession();
-        if ($qsess->maybe_open()) {
+        if ($qsess->maybe_open($user->conf)) {
             $qsess->clear();
             $qsess->commit();
         }

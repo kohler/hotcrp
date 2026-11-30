@@ -146,7 +146,7 @@ class Login_Tester {
         // request 3: another holder of S does not see the password
         $qs = TestQsession::start_request($sid_s);
         $qreq = TestQreq::get()->set_user(Contact::make($this->conf))->set_page("signin")->set_qsession($qs);
-        $qs->maybe_open();
+        $qs->maybe_open($this->conf);
         xassert_eqq($qs->sid, $sid_s);
         xassert(!!$qs->get("deletedat"));
         xassert_eqq($qreq->csession("password_reset"), null);

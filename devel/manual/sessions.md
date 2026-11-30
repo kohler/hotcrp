@@ -23,6 +23,13 @@ encoding](https://www.php.net/manual/en/function.session-encode.php).
     Set when the session ID has been regenerated (e.g., at sign-in). Requests
     presenting the old ID are served from the old session for 30 seconds.
 
+* `sn` (string): Session name
+
+    The session name (cookie name) under which the session was opened. A
+    request presenting the session ID under a different session name gets a
+    new, empty session instead. Sessions opened under the `sessionUpgrade`
+    name are accepted and rebound to the current name.
+
 ### Account information
 
 * `u` (string): Account email
