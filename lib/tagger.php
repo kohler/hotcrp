@@ -1173,7 +1173,7 @@ class TagMap {
         // This seems out of place---it's redundant if we're going to
         // generate JSON, for example---but it is convenient.
         if (!$no_ensure_pattern
-            && ($sf & TagStyle::BG) !== 0
+            && ($sf & TagStyle::STYLE) !== 0
             && (($sf & TagStyle::DYNAMIC) !== 0 || count($classes) > 2)) {
             self::stash_ensure_pattern($classes);
         }

@@ -12295,14 +12295,13 @@ function render_tagset(plistui, tagstr, editable) {
         return editable ? document.createTextNode("none") : null;
     } else if (t.length === 1) {
         return t[0][0];
-    } else {
-        h = $frag();
-        h.append(t[0][0]);
-        for (i = 1; i !== t.length; ++i) {
-            h.append(" ", t[i][0]);
-        }
-        return h;
     }
+    h = $frag();
+    h.append(t[0][0]);
+    for (i = 1; i !== t.length; ++i) {
+        h.append(" ", t[i][0]);
+    }
+    return h;
 }
 
 function render_row_tags(pidfe) {
