@@ -1460,7 +1460,7 @@ class TagMap {
         $bt = $conf->setting_data("tag_emoji") ?? "";
         if ($bt !== "") {
             foreach (explode(" ", $bt) as $k) {
-                if ($k !== "" && ($p = strpos($k, "=")) !== false) {
+                if ($k !== "" && ($p = strpos($k, "=")) > 0) {
                     $ti = new TagInfo(substr($k, 0, $p), $this, TagInfo::TF_EMOJI);
                     $ti->emoji[] = substr($k, $p + 1);
                     $this->merge($ti);
@@ -1532,7 +1532,7 @@ class TagMap {
             }
         }
         if (($flags & TagInfo::TF_EMOJI) !== 0) {
-            $x = $data->badge;
+            $x = $data->emoji;
             foreach (is_string($x) ? [$x] : $x as $c) {
                 $ti->emoji[] = $c;
             }

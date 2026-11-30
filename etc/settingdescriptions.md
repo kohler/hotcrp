@@ -73,6 +73,18 @@ You can also make your own badge colors with a style like `rgb-RRGGBB`, which
 colors the badge with `#RRGGBB`, an HTML hex color.
 
 
+# tag_emoji
+
+> Configures tags that appear as emoji
+
+Submissions tagged with one of the `tags` listed for `emoji` will appear with
+that emoji. The `emoji` can be an emoji character, such as `🏆`, or an emoji
+code, such as `:trophy:`.
+
+Tags named after emoji codes, such as `#:trophy:`, always appear as their
+emoji.
+
+
 # automatic_tag
 
 > Configures tags set automatically by the system

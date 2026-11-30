@@ -3193,6 +3193,75 @@ class Settings_Tester {
         xassert_eqq($badges["yellow"]->tags ?? "", "");
     }
 
+    function test_tag_emoji() {
+        $sv = (new SettingValues($this->u_chair))->set_use_req(true);
+        $sv->add_json_string('{"tag_emoji":[{"emoji":"🏆","tags":"winner"},{"emoji":":star:","tags":"good great"}]}');
+        $sv->parse();
+        $cl = [];
+        foreach ($sv->changed_top_si() as $si) {
+            $cl[] = $si->name;
+        }
+        xassert_eqq($cl, ["tag_emoji"]);
+        xassert($sv->execute(), $sv->full_feedback_text());
+        xassert_eqq($this->conf->setting_data("tag_emoji"), "winner=🏆 good=⭐ great=⭐");
+        $dt = $this->conf->tags();
+        xassert_eqq($dt->find("winner")->emoji, ["🏆"]);
+        xassert_eqq($dt->emoji("great winner"), ["⭐" => ["great"], "🏆" => ["winner"]]);
+
+        $emoji = $this->all_jsonv_by("tag_emoji", "emoji");
+        xassert_eqq($emoji["🏆"]->id, "🏆");
+        xassert_eqq($emoji["🏆"]->tags, "winner");
+        xassert_eqq($emoji["⭐"]->tags, "good great");
+
+        // emoji are anchored by id
+        $sv = (new SettingValues($this->u_chair))->set_use_req(true);
+        $sv->add_json_string('{"tag_emoji":[{"id":"⭐","tags":"great"},{"emoji":"#️⃣","tags":"num"}]}');
+        xassert($sv->execute(), $sv->full_feedback_text());
+        xassert_eqq($this->conf->setting_data("tag_emoji"), "great=⭐ num=#️⃣ winner=🏆");
+
+        // emoji codes match existing emoji
+        $sv = (new SettingValues($this->u_chair))->set_use_req(true);
+        $sv->add_json_string('{"tag_emoji":[{"emoji":":trophy:","tags":"champion"}]}');
+        xassert($sv->execute(), $sv->full_feedback_text());
+        xassert_eqq($this->conf->setting_data("tag_emoji"), "champion=🏆 great=⭐ num=#️⃣");
+
+        $sv = (new SettingValues($this->u_chair))->set_use_req(true);
+        $sv->add_json_string('{"tag_emoji":[{"id":":trophy:","emoji":":1st_place_medal:"}]}');
+        xassert($sv->execute(), $sv->full_feedback_text());
+        xassert_eqq($this->conf->setting_data("tag_emoji"), "champion=🥇 great=⭐ num=#️⃣");
+
+        $sv = (new SettingValues($this->u_chair))->set_use_req(true);
+        $sv->add_json_string('{"tag_emoji":[{"id":"🥇","emoji":"🏆","tags":"winner"}]}');
+        xassert($sv->execute(), $sv->full_feedback_text());
+        xassert_eqq($this->conf->setting_data("tag_emoji"), "winner=🏆 great=⭐ num=#️⃣");
+
+        // emoji must be emoji
+        foreach (['<b>', ':notanemoji:', 'a🏆', '🏆 🏆', ''] as $bad) {
+            $sv = (new SettingValues($this->u_chair))->set_use_req(true);
+            $sv->add_json_string(json_encode(["tag_emoji" => [["emoji" => $bad, "tags" => "x"]]]));
+            xassert(!$sv->execute());
+        }
+        xassert_eqq($this->conf->setting_data("tag_emoji"), "winner=🏆 great=⭐ num=#️⃣");
+
+        $sv = (new SettingValues($this->u_chair))->set_use_req(true);
+        $sv->add_json_string('{"tag_emoji":[], "reset":true}');
+        xassert($sv->execute(), $sv->full_feedback_text());
+        xassert_eqq($this->conf->setting_data("tag_emoji"), null);
+        xassert(!$this->conf->tags()->is_emoji("winner"));
+    }
+
+    function test_defined_tags_emoji() {
+        $old_dt = $this->conf->opt("definedTags");
+        $this->conf->set_opt("definedTags", '{"winner":{"emoji":"🏆"}}');
+        $this->conf->invalidate_caches("tags");
+        try {
+            xassert_eqq($this->conf->tags()->find("winner")->emoji, ["🏆"]);
+        } finally {
+            $this->conf->set_opt("definedTags", $old_dt);
+            $this->conf->invalidate_caches("tags");
+        }
+    }
+
     function test_automatic_tag_anchor() {
         $sv = (new SettingValues($this->u_chair))->set_use_req(true);
         $sv->add_json_string('{"automatic_tag":[{"tag":"Hotpaper","search":"ti:hot"}]}');

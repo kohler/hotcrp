@@ -627,6 +627,7 @@ src/settings/s_subfieldcondition.php
 src/settings/s_subform.php
 src/settings/s_submissions.php
 src/settings/s_tags.php
+src/settings/s_tagemoji.php
 src/settings/s_tagstyle.php
 src/settings/s_topic.php
 src/settings/s_track.php

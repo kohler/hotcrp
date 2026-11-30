@@ -1245,6 +1245,31 @@
     },
 
     {
+        "name": "tag_emoji", "hashid": "emoji", "title": "Emoji tags",
+        "type": "oblist", "storage": "dat.tag_emoji",
+        "parser_class": "TagEmoji_SettingParser", "tags": "tags"
+    },
+    {
+        "name_pattern": "tag_emoji/$",
+        "type": "object", "title": "Emoji", "title_pattern": "‘${sv tag_emoji/$/emoji}’",
+        "parser_class": "TagEmoji_SettingParser"
+    },
+    {
+        "name_pattern": "tag_emoji/$/id", "type": "string",
+        "internal": true, "json": true, "id_member": true
+    },
+    {
+        "name_pattern": "tag_emoji/$/emoji",
+        "title": "/Emoji", "type": "simplestring", "required": true,
+        "parser_class": "TagEmoji_SettingParser", "id_member": true
+    },
+    {
+        "name_pattern": "tag_emoji/$/tags",
+        "title": "/Tag list",
+        "type": "taglist", "subtype": "allow_wildcard_chair", "size": 40, "wrap": true, "spellcheck": false
+    },
+
+    {
         "name": "tag_rank",
         "title": "Ranking tags",
         "type": "taglist", "parser_class": "Tags_SettingParser", "size": 50, "wrap": true, "spellcheck": false,
