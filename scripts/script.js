@@ -7772,7 +7772,9 @@ function cmt_render_form_prop(cj, cid, btnbox) {
     einfo.append($e("div", {class: "cmtprop w-text has-editable-attachments", hidden: true, role: "group", "aria-label": "Attachments"},
         $e("span", {class: "need-tooltip", "data-tooltip": "Attachments"}, $svg_licon("attachment")),
         $e("div", {id: cid + ":attachments", class: "entry", "data-dt": -2, "data-document-prefix": "attachment"})));
-    btnbox.append($e("button", {type: "button", name: "attach", class: "btn-licon need-tooltip ui js-add-attachment", "aria-label": "Attach file", "data-editable-attachments": cid + ":attachments"}, $svg_licon("attachment")));
+    if (!cj.response || resp_rounds[cj.response]?.allow_attachments !== false) {
+        btnbox.append($e("button", {type: "button", name: "attach", class: "btn-licon need-tooltip ui js-add-attachment", "aria-label": "Attach file", "data-editable-attachments": cid + ":attachments"}, $svg_licon("attachment")));
+    }
 
     // visibility and thread, stated as an editable sentence
     if (!cj.response) {

@@ -41,10 +41,12 @@ class Completion_API {
         foreach ($conf->response_round_list() as $rrd) {
             if (!in_array("has:response", $comp, true)) {
                 $comp[] = "has:response";
+                $comp[] = "has:response-attachment";
             }
             if (!$rrd->unnamed) {
                 $sep = strpos($rrd->name, "-") === false ? "" : "-";
                 $comp[] = "has:{$rrd->name}{$sep}response";
+                $comp[] = "has:{$rrd->name}{$sep}attachment";
             }
         }
         if ($user->can_view_some_draft_response()) {

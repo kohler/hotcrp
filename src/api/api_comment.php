@@ -716,6 +716,58 @@ class Comment_API extends MessageSet {
             && !isset($dj->content_file);
     }
 
+    /** Resolve a disabled round's attachments using only those already linked
+     * to this response, without passing request descriptors to the importer.
+     * @param Qrequest|object $src
+     * @param list<DocumentInfo> $existing
+     * @return ?list<DocumentInfo> */
+    private function retain_response_docs($src, $existing) {
+        if ($src instanceof Qrequest) {
+            // Check the upload fields before the form parser can ignore an
+            // invalid token or a file accompanying a deletion.
+            foreach (array_merge($src->keys(), array_keys($src->files())) as $key) {
+                if (preg_match('/\A(attachment:[1-9][0-9]*):(?:file|upload)\z/', $key, $m)
+                    && DocumentInfo::has_request_for($src, $m[1])) {
+                    return null;
+                }
+            }
+            $docids = self::document_ids($existing);
+            for ($i = 1; isset($src["attachment:{$i}"]); ++$i) {
+                $did = stoi($src["attachment:{$i}"]);
+                if ($did > 0 && !in_array($did, $docids, true)) {
+                    return null;
+                }
+            }
+            return Attachments_PaperOption::parse_qreq_prefix(
+                $this->prow, $src, "attachment", DTYPE_COMMENT, $existing, count($existing), $this
+            );
+        }
+
+        if (!isset($src->docs)) {
+            return $existing;
+        } else if ($src->docs === false) {
+            return [];
+        }
+        $descriptors = is_array($src->docs) ? $src->docs : [$src->docs];
+        if (count($descriptors) > count($existing)) {
+            return null;
+        }
+        $by_id = [];
+        foreach ($existing as $doc) {
+            $by_id[$doc->paperStorageId][] = $doc;
+        }
+        $docids = array_keys($by_id);
+        $docs = [];
+        foreach ($descriptors as $dj) {
+            if (!self::is_attachment_reference($dj, $docids)
+                || empty($by_id[$dj->docid])) {
+                return null;
+            }
+            $docs[] = array_shift($by_id[$dj->docid]);
+        }
+        return $docs;
+    }
+
     /** Import the request's attachments now that the target comment is known.
      * A form request's descriptors come from `parse_qreq_prefix`; a JSON
      * request's from its `docs` value (missing/null retains the existing
@@ -727,11 +779,20 @@ class Comment_API extends MessageSet {
      * @return ?list<DocumentInfo> */
     private function import_docs($req, $xcrow) {
         $existing = $xcrow->commentId ? $xcrow->attachments()->as_list() : [];
+        $src = $req["docs_src"];
+        if ($this->rrd && !$this->rrd->allow_attachments) {
+            $docs = $this->retain_response_docs($src, $existing);
+            if ($docs === null) {
+                $this->error_at("docs", $this->conf->_("<0>Attachments are disabled for this response round"));
+                $this->status = 400;
+                return null;
+            }
+            return $req["text"] === false ? [] : $docs;
+        }
         // bound the list -- though a comment that somehow has more may keep
         // that many, and, as with upload size limits, a site administrator’s
         // JSON is exempt
         $max = max(self::MAX_ATTACHMENTS, count($existing));
-        $src = $req["docs_src"];
         $exempt = $this->user->privChair && !($src instanceof Qrequest);
         if ($src instanceof Qrequest) {
             $descriptors = Attachments_PaperOption::parse_qreq_prefix(
@@ -835,7 +896,7 @@ class Comment_API extends MessageSet {
         }
 
         // import attachments
-        if ($req["text"] !== false
+        if (($req["text"] !== false || $this->rrd?->allow_attachments === false)
             && ($req["docs"] = $this->import_docs($req, $xcrow)) === null) {
             return null;
         }

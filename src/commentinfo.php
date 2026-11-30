@@ -253,7 +253,7 @@ class CommentInfo {
         $crow = new CommentInfo($prow);
         $crow->commentType = self::CT_RESPONSE;
         foreach ($prow->conf->response_round_list() as $rrd) {
-            $j = ["wl" => $rrd->wordlimit];
+            $j = ["wl" => $rrd->wordlimit, "allow_attachments" => $rrd->allow_attachments];
             if ($rrd->hard_wordlimit >= $rrd->wordlimit) {
                 $j["hwl"] = $rrd->hard_wordlimit;
             }

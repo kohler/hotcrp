@@ -403,6 +403,7 @@
     [   "responses/properties/name", 10, "*Response_SettingParser::print_name"   ],
     [   "responses/properties/deadline", 20, "*Response_SettingParser::print_deadline"   ],
     [   "responses/properties/word-limit", 30, "*Response_SettingParser::print_wordlimit"   ],
+    [   "responses/properties/allow-attachments", 35, "*Response_SettingParser::print_allow_attachments"   ],
     [   "responses/properties/instructions", 40, "*Response_SettingParser::print_instructions"   ],
     {
         "name": "__crosscheck/responses", "order": 800,
