@@ -4081,9 +4081,6 @@ tr.plx {
 	color-scheme: dark;
 }
 }
-.tagbg.dark { /* XXX obsolete */
-	color-scheme: dark;
-}
 /* TagStyle also encodes the light-mode versions of these colors.
    They are used to compute `sort:color`. */
 .tag-red {

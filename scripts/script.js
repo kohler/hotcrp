@@ -12848,7 +12848,7 @@ function color_compare(a, b) {
     }
     return a.s < b.s ? 1 : (a.s == b.s ? 0 : -1);
 }
-const class_analyses = new Map([["tagbg", null], ["badge", null]]);
+const class_analyses = new Map([["tagbg", null], ["badge", null], ["dark", null]]);
 function analyze_class(k) {
     if (class_analyses.has(k)) {
         return class_analyses.get(k);
@@ -13045,7 +13045,9 @@ return function (classes, type) {
     const xtags = classes.split(/\s+/), colors = [], dots = [];
     for (const k of xtags) {
         const ka = analyze_class(k);
-        if (ka && (ka.type === "bg" || ka.type === "fg") && colors.indexOf(ka) < 0) {
+        if (ka
+            && (ka.type === "bg" || (ka.type === "fg" && param.graph))
+            && colors.indexOf(ka) < 0) {
             colors.push(ka);
             param.graph && ensure_graph_rules(ka);
         } else if (ka && ka.type === "dot" && dots.indexOf(ka) < 0) {
