@@ -583,12 +583,13 @@ class Home_Page {
     private function submission_round_deadlines(&$deadlines, SubmissionRound $sr, $srf) {
         $conf = $this->conf;
         $dlurl = Ht::escape_attr($conf->hoturl("deadlines"));
+        $hprefix = htmlspecialchars($sr->prefix);
         if (($srf & 4) !== 0
             && $sr->final_open
             && ($dl = $sr->final_deadline_for_display()) > 0) {
             $d = $conf->unparse_time_with_local_span($dl);
             if (!$sr->time_edit_final(true)) {
-                $deadlines[] = "The <a href=\"{$dlurl}\">deadline</a> for submitting {$sr->prefix}final versions has passed.";
+                $deadlines[] = "The <a href=\"{$dlurl}\">deadline</a> for submitting {$hprefix}final versions has passed.";
             } else if ($dl <= Conf::$now) {
                 if ($dl === $sr->final_done) {
                     $dx = " They were required by {$d}.";
@@ -598,16 +599,16 @@ class Home_Page {
                     $dx = " They were requested by {$d}.";
                 }
                 $final = $sr->prefix === "" ? "Final" : "final";
-                $deadlines[] = "<strong class=\"overdue\">{$sr->prefix}{$final} versions are overdue.</strong> {$dx}";
+                $deadlines[] = "<strong class=\"overdue\">{$hprefix}{$final} versions are overdue.</strong> {$dx}";
             } else {
-                $deadlines[] = "Submit final versions of your accepted {$sr->prefix}{$conf->snouns[1]} by {$d}.";
+                $deadlines[] = "Submit final versions of your accepted {$hprefix}{$conf->snouns[1]} by {$d}.";
             }
         }
         if (($srf & 3) === 0) {
             return;
         }
         if (!$sr->time_open()) {
-            $deadlines[] = "The site is currently closed for {$sr->prefix}{$conf->snouns[1]}.";
+            $deadlines[] = "The site is currently closed for {$hprefix}{$conf->snouns[1]}.";
             return;
         }
         if (($srf & 2) !== 0
@@ -615,15 +616,15 @@ class Home_Page {
             if ($sr->time_edit(false, true)) {
                 if ($sr->submit > 0) {
                     $d = $conf->unparse_time_with_local_span($sr->submit);
-                    $deadlines[] = "You have until {$d} to update {$sr->prefix}{$conf->snouns[1]}.";
+                    $deadlines[] = "You have until {$d} to update {$hprefix}{$conf->snouns[1]}.";
                 }
                 $srf = 2;
             } else if ($sr->resubmit > 0) {
                 $d = $conf->unparse_time_with_local_span($sr->resubmit);
-                $deadlines[] = "You have until {$d} to revise {$sr->prefix}{$conf->snouns[1]}.";
+                $deadlines[] = "You have until {$d} to revise {$hprefix}{$conf->snouns[1]}.";
             }
         } else if (($srf & 2) !== 0) {
-            $deadlines[] = "The <a href=\"{$dlurl}\">deadline</a> to revise {$sr->prefix}{$conf->snouns[1]} has passed.";
+            $deadlines[] = "The <a href=\"{$dlurl}\">deadline</a> to revise {$hprefix}{$conf->snouns[1]} has passed.";
             if (($srf & 1) !== 0 && !$sr->time_submit(true)) {
                 $srf = 2;
             }
@@ -632,14 +633,14 @@ class Home_Page {
             && $sr->time_edit(false, true)) {
             if ($sr->submit > 0) {
                 $d = $conf->unparse_time_with_local_span($sr->submit);
-                $deadlines[] = "You have until {$d} to complete {$sr->prefix}draft {$conf->snouns[1]}.";
+                $deadlines[] = "You have until {$d} to complete {$hprefix}draft {$conf->snouns[1]}.";
             }
         } else if (($srf & 1) !== 0) {
             if (!$sr->time_submit(true)) {
-                $deadlines[] = "The <a href=\"{$dlurl}\">deadline</a> to complete {$sr->prefix}draft {$conf->snouns[1]} has passed.";
+                $deadlines[] = "The <a href=\"{$dlurl}\">deadline</a> to complete {$hprefix}draft {$conf->snouns[1]} has passed.";
             } else if ($sr->submit > 0) {
                 $d = $conf->unparse_time_with_local_span($sr->submit);
-                $deadlines[] = "You have until {$d} to mark {$sr->prefix}{$conf->snouns[1]} as ready for review.";
+                $deadlines[] = "You have until {$d} to mark {$hprefix}{$conf->snouns[1]} as ready for review.";
             }
         }
     }

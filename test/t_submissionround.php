@@ -482,4 +482,32 @@ class SubmissionRound_Tester {
         $conf->save_setting("sub_reg", $sub_reg);
         $conf->save_refresh_setting("sub_sub", $sub_sub);
     }
+
+    function test_home_deadlines_escape_class_label() {
+        // submission class labels are plain text
+        $sv = SettingValues::make_request($this->u_chair, [
+            "has_submission" => 1,
+            "submission/1/id" => "new",
+            "submission/1/tag" => "Rlabel",
+            "submission/1/label" => "<u>R&D</u>",
+            "submission/1/done" => "@" . (Conf::$now + 10000)
+        ]);
+        xassert($sv->execute());
+        xassert_assign($this->u_chair, "paper,tag\n{$this->pid_estrin},Rlabel\n");
+        $prow = $this->conf->checked_paper_by_id($this->pid_estrin);
+        xassert_eqq($prow->submission_round()->tag, "Rlabel");
+
+        $rc = RenderCapture::make(TestQreq::get_page("index")->set_user($this->u_estrin));
+        xassert($rc->ok());
+        xassert_str_contains($rc->content, " to update &lt;u&gt;R&amp;D&lt;/u&gt; submissions");
+        xassert_not_str_contains($rc->content, "<u>R&D</u>");
+
+        xassert_assign($this->u_chair, "paper,tag\n{$this->pid_estrin},Rlabel#clear\n");
+        $sv = SettingValues::make_request($this->u_chair, [
+            "has_submission" => 1,
+            "submission/1/id" => "Rlabel",
+            "submission/1/delete" => "1"
+        ]);
+        xassert($sv->execute());
+    }
 }

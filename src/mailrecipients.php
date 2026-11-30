@@ -422,9 +422,10 @@ class MailRecipients extends MessageSet {
         return 0;
     }
 
-    /** @return string */
+    /** Return an HTML description of the recipients.
+     * @return string */
     function unparse() {
-        $t = $this->rect->description;
+        $t = htmlspecialchars($this->rect->description);
         if ($this->rect->name === "newpcrev" && $this->newrev_since) {
             $t .= " since " . htmlspecialchars($this->conf->parseableTime($this->newrev_since, false));
         }

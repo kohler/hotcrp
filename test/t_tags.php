@@ -241,6 +241,45 @@ class Tags_Tester {
         }
     }
 
+    function test_dynamic_style_names() {
+        // font names use tag characters other than `*`; weights are words
+        // or numbers
+        $tags = $this->conf->tags();
+        foreach (["font-comic_sans_ms", "font-serif", "font-ui-monospace",
+                  "font-m+_1p", "font-a.b", "font-a@b:c/d",
+                  "weight-600", "weight-bold"] as $s) {
+            $ks = $tags->known_style($s);
+            xassert_eqq($ks ? $ks->style : null, $s);
+        }
+        $bad = "font-x\"><script>alert(document.domain)</script>";
+        foreach ([$bad, "weight-x\"><script>alert(1)</script>",
+                  "font-", "weight-", "font-a;b", "font-a*b", "font-a{b}", "font-a?", "font-a!",
+                  "font-a\\b", "weight-6x0", "weight-6;color:red"] as $s) {
+            xassert_eqq($tags->known_style($s), null, $s);
+        }
+
+        $old = $this->conf->setting_data("tag_color");
+        try {
+            // the settings page refuses bad names
+            $sv = SettingValues::make_request($this->u_chair, [
+                "has_tag_style" => 1,
+                "tag_style/1/style" => $bad,
+                "tag_style/1/tags" => "nicefont"
+            ]);
+            xassert(!$sv->execute());
+            xassert_str_contains($sv->full_feedback_text(), "Unknown tag style");
+            xassert_eqq($this->conf->setting_data("tag_color"), $old);
+
+            // stored bad names are ignored
+            $this->conf->save_refresh_setting("tag_color", 1, "nicefont={$bad} goodfont=font-comic_sans_ms");
+            $tags = $this->conf->tags();
+            xassert_eqq($tags->color_classes("nicefont"), "");
+            xassert_eqq($tags->color_classes("goodfont"), "tag-font-comic_sans_ms");
+        } finally {
+            $this->conf->save_refresh_setting("tag_color", $old === null ? null : 1, $old);
+        }
+    }
+
     function test_implicit_tag_patterns() {
         $ti = $this->conf->tags()->find("~~fxxxk");
         xassert($ti && $ti->is(TagInfo::TF_CHAIR_HIDDEN));

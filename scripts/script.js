@@ -12877,14 +12877,17 @@ function analyze_class(k) {
         && (m = k.match(/^tag-dot-rgb-([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/))) {
         return set("dot", make_color(k, parseInt(m[1], 16), parseInt(m[2], 16), parseInt(m[3], 16), 1.0));
     }
-    if (k.startsWith("tag-font-")) {
-        m = k.substring(9).replace(/_/g, " ");
-        const ff = /^(?:serif|sans-serif|monospace|cursive|fantasy|system-ui|ui-(?:serif|sans-serif|monospace|rounded)|math|emoji|fangsong)$/.test(m) ? "" : "\"";
-        ensure_stylesheet().insertRule(`.${k}.taghh, .${k} .taghl { font-family: ${ff}${m}${ff}; }`, 0);
+    if (k.startsWith("tag-font-")
+        && (m = k.match(/^tag-font-([-+a-z0-9@_:./]+)$/))) {
+        m = m[1].replace(/_/g, " ");
+        const ff = /^(?:serif|sans-serif|monospace|cursive|fantasy|system-ui|ui-(?:serif|sans-serif|monospace|rounded)|math|emoji|fangsong)$/.test(m) ? "" : "\"",
+            sel = CSS.escape(k);
+        ensure_stylesheet().insertRule(`.${sel}.taghh, .${sel} .taghl { font-family: ${ff}${m}${ff}; }`, 0);
         return set();
     }
-    if (k.startsWith("tag-weight-")) {
-        ensure_stylesheet().insertRule(`.${k}.taghh, .${k} .taghl { font-weight: ${k.substring(11)}; }`, 0);
+    if (k.startsWith("tag-weight-")
+        && (m = k.match(/^tag-weight-([a-z]+|\d+)$/))) {
+        ensure_stylesheet().insertRule(`.${k}.taghh, .${k} .taghl { font-weight: ${m[1]}; }`, 0);
         return set();
     }
     if (k.startsWith("badge-rgb-")

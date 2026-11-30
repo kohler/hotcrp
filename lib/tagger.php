@@ -478,8 +478,8 @@ class TagStyle {
             return self::expand_color($s, 9, null);
         } else if (str_starts_with($s, "dot-")) {
             return self::expand_color($s, 4, $tm);
-        } else if (str_starts_with($s, "font-")
-                   || str_starts_with($s, "weight-")) {
+        } else if (preg_match('/\A(?:font-[-+a-z0-9@_:.\/]++|weight-(?:[a-z]++|\d++))\z/', $s)) {
+            // font names use tag characters other than `*`
             return $s;
         }
         return null;
@@ -1102,7 +1102,7 @@ class TagMap {
     private function color_regex() {
         if (!$this->color_re) {
             $rex = [
-                "{(?:\\A| )(?:(?:\\d*~|~~|)(font-[^\s#]+|weight-(?:[a-z]+|\d+)|dot-[-0-9a-z]+|(?:text-|)rgb-[0-9a-f]{3}(?:|[0-9a-f]{3})"
+                "{(?:\\A| )(?:(?:\\d*~|~~|)(font-[-+a-z0-9@_:.\/]+|weight-(?:[a-z]+|\d+)|dot-[-0-9a-z]+|(?:text-|)rgb-[0-9a-f]{3}(?:|[0-9a-f]{3})"
             ];
             foreach ($this->style_lmap as $style => $ks) {
                 if (($ks->styleflags & TagStyle::STYLE) !== 0)

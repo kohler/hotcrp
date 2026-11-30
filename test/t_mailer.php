@@ -1512,4 +1512,26 @@ class Mailer_Tester {
         xassert_str_contains($fb, "Too many nested {{IF}}s");
         MailChecker::clear();
     }
+
+    function test_recipient_unparse_escapes_decision_name() {
+        // decision names are plain text; `MailRecipients::unparse` is HTML
+        $conf = $this->conf;
+        $chair = $conf->checked_user_by_email("chair@_.com");
+        $outcome_map = $conf->setting("outcome_map");
+        $outcome_map_data = $conf->setting_data("outcome_map");
+        $ndecisions = count($conf->decision_set());
+        try {
+            $sv = (new SettingValues($chair))->set_use_req(true);
+            $sv->add_json_string('{"decision":[{"id":"new","name":"Maybe <b>later</b>","category":"maybe"}]}');
+            xassert($sv->execute());
+
+            $mr = (new MailRecipients($chair))->set_recipients("dec:Maybe <b>later</b>");
+            xassert(!$mr->has_error());
+            xassert_eqq($mr->recipient_description("dec:Maybe <b>later</b>"), "Contact authors of Maybe <b>later</b> papers");
+            xassert_eqq($mr->unparse(), "Contact authors of Maybe &lt;b&gt;later&lt;/b&gt; papers");
+        } finally {
+            $conf->save_refresh_setting("outcome_map", $outcome_map, $outcome_map_data);
+        }
+        xassert_eqq(count($conf->decision_set()), $ndecisions);
+    }
 }
