@@ -1290,9 +1290,10 @@ class UserStatus extends MessageSet {
         $this->save_members("");
 
         // Clean up
+        // NB admin modification of enabled user adds first activity
         $old_activity_at = $user->activity_at;
         if ($this->viewer->contactId === $user->contactId
-            || !$user->activity_at /* being modified by an admin counts as activity */) {
+            || (!$user->activity_at && !$user->is_disabled())) {
             $user->mark_activity();
         }
         if (!empty($this->diffs)) {
@@ -1405,7 +1406,8 @@ class UserStatus extends MessageSet {
                 $cflags &= ~Contact::CF_UDISABLED;
             }
         }
-        if (($cflags & Contact::CFM_DISABLEMENT) === Contact::CF_PLACEHOLDER) {
+        if (($cflags & Contact::CFM_DISABLEMENT) === Contact::CF_PLACEHOLDER
+            || ($user->roles & Contact::ROLE_PCLIKE) !== 0) {
             $cflags &= ~Contact::CF_PLACEHOLDER;
         }
         $user->set_prop("cflags", $cflags);

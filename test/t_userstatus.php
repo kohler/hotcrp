@@ -108,6 +108,41 @@ class UserStatus_Tester {
         $this->conf->invalidate_caches("users", "pc");
     }
 
+    function test_disabled_pc_listed_and_welcomed_on_enable() {
+        $chair = $this->conf->checked_user_by_email("chair@_.com");
+        $email = "disabled-pc-welcome@_.com";
+        $this->conf->qe("delete from ContactInfo where email=?", $email);
+        $this->conf->invalidate_caches("users", "pc");
+        $npreps = count(MailChecker::$preps);
+
+        // a PC member created disabled is not a placeholder, gets no mail,
+        // and has no activity
+        $us = (new UserStatus($chair))->set_notify(true);
+        $acct = $us->save_user((object) ["email" => $email, "roles" => ["pc"], "disabled" => true]);
+        xassert(!!$acct, $us->full_feedback_text());
+        $u = $this->conf->fresh_user_by_email($email);
+        xassert($u->is_disabled());
+        xassert(!$u->is_placeholder());
+        xassert(!$u->activity_at);
+        xassert_eqq(count(MailChecker::$preps), $npreps);
+
+        // they appear on the PC user list
+        $pl = (new ContactList($chair, false))->sorted_users("pc");
+        $plids = array_map(function ($u) { return $u->contactId; }, $pl);
+        xassert_in_eqq($u->contactId, $plids);
+
+        // enabling them sends the welcome mail
+        $ua = new UserActions($chair);
+        $ua->enable([$u->contactId]);
+        xassert_eqq($ua->name_list("enabled"), [$u->name(NAME_E)]);
+        $preps = array_splice(MailChecker::$preps, $npreps);
+        xassert_eqq(count($preps), 1);
+        xassert_str_contains($preps[0]->subject, "Welcome to the program committee");
+
+        $this->conf->qe("delete from ContactInfo where email=?", $email);
+        $this->conf->invalidate_caches("users", "pc");
+    }
+
     function test_listed_and_unlisted_pc_is_listed() {
         // an account is never both listed and unlisted PC; listed wins
         $conf = $this->conf;
