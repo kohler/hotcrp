@@ -12859,39 +12859,43 @@ function analyze_class(k) {
         class_analyses.set(k, v);
         return v;
     }
-    let m;
-    if (k.startsWith("tag-rgb-")
-        && (m = k.match(/^tag-rgb-([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/))) {
+    let m, lck = k.toLowerCase();
+    if (lck.startsWith("tag-rgb-")
+        && (m = lck.match(/^tag-rgb-([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/))) {
         const c = make_color(k, parseInt(m[1], 16), parseInt(m[2], 16), parseInt(m[3], 16), 1.0),
             scheme = c.l < 0.3 ? " color-scheme: dark;" : "";
         ensure_stylesheet().insertRule(`.${k} { background-color: rgb(${c.r}, ${c.g}, ${c.b});${scheme} }`, 0);
         return set("bg", c);
     }
-    if (k.startsWith("tag-text-rgb-")
-        && (m = k.match(/^tag-text-rgb-([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/))) {
+    if (lck.startsWith("tag-text-rgb-")
+        && (m = lck.match(/^tag-text-rgb-([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/))) {
         const c = make_color(k, parseInt(m[1], 16), parseInt(m[2], 16), parseInt(m[3], 16), 1.0);
         ensure_stylesheet().insertRule(`.${k} { color: rgb(${c.r}, ${c.g}, ${c.b}); --text: rgb(${c.r}, ${c.g}, ${c.b}); --tag-text: rgb(${c.r}, ${c.g}, ${c.b}); }`, 0);
         return set("text", c);
     }
-    if (k.startsWith("tag-dot-rgb-")
-        && (m = k.match(/^tag-dot-rgb-([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/))) {
+    if (lck.startsWith("tag-dot-rgb-")
+        && (m = lck.match(/^tag-dot-rgb-([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/))) {
         return set("dot", make_color(k, parseInt(m[1], 16), parseInt(m[2], 16), parseInt(m[3], 16), 1.0));
     }
-    if (k.startsWith("tag-font-")
-        && (m = k.match(/^tag-font-([-+a-z0-9@_:./]+)$/))) {
-        m = m[1].replace(/_/g, " ");
-        const ff = /^(?:serif|sans-serif|monospace|cursive|fantasy|system-ui|ui-(?:serif|sans-serif|monospace|rounded)|math|emoji|fangsong)$/.test(m) ? "" : "\"",
-            sel = CSS.escape(k);
-        ensure_stylesheet().insertRule(`.${sel}.taghh, .${sel} .taghl { font-family: ${ff}${m}${ff}; }`, 0);
+    if (lck.startsWith("tag-font-")
+        && (m = lck.match(/^tag-font-([-+a-z0-9@_:./]+)$/))) {
+        const sel = CSS.escape(k);
+        let family;
+        if (/^(?:serif|sans-serif|monospace|cursive|fantasy|system-ui|ui-(?:serif|sans-serif|monospace|rounded)|math|emoji|fangsong)$/.test(m[1])) {
+            family = m[1];
+        } else {
+            family = `"${k.substring(9).replace("_", " ")}"`;
+        }
+        ensure_stylesheet().insertRule(`.${sel}.taghh, .${sel} .taghl { font-family: ${family}; }`, 0);
         return set();
     }
-    if (k.startsWith("tag-weight-")
-        && (m = k.match(/^tag-weight-([a-z]+|\d+)$/))) {
+    if (lck.startsWith("tag-weight-")
+        && (m = lck.match(/^tag-weight-(normal|bold|lighter|bolder|[1-9]|[1-9][0-9][0-9]?|1000)$/))) {
         ensure_stylesheet().insertRule(`.${k}.taghh, .${k} .taghl { font-weight: ${m[1]}; }`, 0);
         return set();
     }
-    if (k.startsWith("badge-rgb-")
-        && (m = k.match(/^badge-rgb-([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/))) {
+    if (lck.startsWith("badge-rgb-")
+        && (m = lck.match(/^badge-rgb-([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/))) {
         const c = make_color(k, parseInt(m[1], 16), parseInt(m[2], 16), parseInt(m[3], 16), 1.0),
             rules = [`background-color: rgb(${c.r}, ${c.g}, ${c.b});`];
         if (c.l < 0.3) {
