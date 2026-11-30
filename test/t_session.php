@@ -19,7 +19,7 @@ class Session_Tester {
     private function make_qreq() {
         $qreq = new Qrequest("POST");
         $qreq->set_user($this->u_chair);
-        $qreq->set_qsession(new MemoryQsession);
+        $qreq->set_qsession(MemoryQsession::make());
         return $qreq;
     }
 

@@ -2100,7 +2100,7 @@ But, in a larger sense, we can not dedicate -- we can not consecrate -- we can n
         // signed in as both accounts, the source tries to reassign to the
         // conflicted destination
         $qreq = (new Qrequest("POST", ["p" => "23", "r" => (string) $rid, "email" => "claimdest@_.com"]))
-            ->set_qsession(new MemoryQsession("claimtest", ["us" => ["claimsrc@extrev.org", "claimdest@_.com"]]));
+            ->set_qsession(MemoryQsession::make("claimtest", ["us" => ["claimsrc@extrev.org", "claimdest@_.com"]]));
         $result = RequestReview_API::claimreview($src, $qreq, $paper);
         xassert($result instanceof JsonResult);
         xassert_eqq($result->content["ok"] ?? null, false);
@@ -2112,7 +2112,7 @@ But, in a larger sense, we can not dedicate -- we can not consecrate -- we can n
 
         // an administrator may reassign it despite the conflict
         $qreq = (new Qrequest("POST", ["p" => "23", "r" => (string) $rid, "email" => "claimdest@_.com"]))
-            ->set_qsession(new MemoryQsession("claimtest2", ["us" => ["chair@_.com", "claimdest@_.com"]]));
+            ->set_qsession(MemoryQsession::make("claimtest2", ["us" => ["chair@_.com", "claimdest@_.com"]]));
         $result = RequestReview_API::claimreview($this->u_chair, $qreq, $paper);
         xassert($result instanceof JsonResult);
         xassert($result->content["ok"] ?? false);
@@ -3650,7 +3650,7 @@ But, in a larger sense, we can not dedicate -- we can not consecrate -- we can n
         // session.
         $qreq = (new Qrequest("POST", ["p" => "17", "r" => "{$brow->reviewId}",
                                        "email" => "chair@_.com"]))
-            ->set_qsession(new MemoryQsession("botclaim", ["u" => "chair@_.com"]));
+            ->set_qsession(MemoryQsession::make("botclaim", ["u" => "chair@_.com"]));
         $jr = RequestReview_API::claimreview($this->u_chair, $qreq, $prow);
         xassert_eqq($jr->content["ok"] ?? null, false);
         xassert_str_contains(json_encode($jr->content), "Bot reviews cannot be reassigned");

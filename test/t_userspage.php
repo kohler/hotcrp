@@ -55,7 +55,7 @@ class UsersPage_Tester {
         $qreq = TestQreq::get(["t" => "pc"])
             ->set_conf($this->conf)
             ->set_user($viewer)
-            ->set_qsession(new MemoryQsession);
+            ->set_qsession(MemoryQsession::make());
         $qreq->set_csession("uldisplay", " nprefs ");
         $pl = new ContactList($viewer, false, $qreq);
         xassert_str_contains($pl->table_html("pc", ""), "# Prefs");
@@ -128,7 +128,7 @@ class UsersPage_Tester {
         $qreq = TestQreq::get(["t" => "fullpc"])
             ->set_conf($this->conf)
             ->set_user($viewer)
-            ->set_qsession(new MemoryQsession);
+            ->set_qsession(MemoryQsession::make());
         $ovemer = $this->conf->find_review_field("ovemer");
         $qreq->set_csession("uldisplay", " collab {$ovemer->short_id} ");
         $rfields = array_values(array_filter($this->conf->review_form()->viewable_fields($viewer),
@@ -190,7 +190,7 @@ class UsersPage_Tester {
             $qreq = TestQreq::get(["t" => "pc", "sort" => $ovemer->short_id])
                 ->set_conf($this->conf)
                 ->set_user($chair)
-                ->set_qsession(new MemoryQsession);
+                ->set_qsession(MemoryQsession::make());
             $qreq->set_csession("uldisplay", " {$ovemer->short_id} scoresort={$scoresort} ");
             $pl = new ContactList($chair, true, $qreq);
             $h = $pl->table_html("pc", "");

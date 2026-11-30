@@ -18,7 +18,7 @@ class ManageEmail_Tester {
         $emails = is_array($emails) ? $emails : [$emails];
         $u = $this->conf->fresh_user_by_email($emails[0]);
         $qreq = (new Qrequest("POST", $req))->approve_token();
-        $qreq->set_qsession(new MemoryQsession);
+        $qreq->set_qsession(MemoryQsession::make());
         foreach ($emails as $email) {
             UserSecurityEvent::session_user_add($qreq->qsession(), $email);
             UserSecurityEvent::make($email)

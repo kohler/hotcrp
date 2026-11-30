@@ -1959,7 +1959,7 @@ class TestQreq {
      * @param ?Qsession $qs
      * @return Qrequest */
     static function apply_user($user, $qreq, ?Qsession $qs = null) {
-        $qs = $qs ?? new MemoryQsession;
+        $qs = $qs ?? MemoryQsession::make();
         $user->has_email() ? $qs->set("u", $user->email) : $qs->unset("u");
         return $qreq->set_user($user)->set_qsession($qs);
     }

@@ -14,7 +14,7 @@ class UserSecurity_Tester {
     /** @param list<string> $emails
      * @return Qsession */
     private function make_qsession($emails = []) {
-        $qs = new MemoryQsession;
+        $qs = MemoryQsession::make();
         foreach ($emails as $email) {
             UserSecurityEvent::session_user_add($qs, $email);
         }
@@ -354,7 +354,7 @@ class UserSecurity_Tester {
     // session_user_add / session_user_remove
 
     function test_session_user_add_indexes() {
-        $qs = new MemoryQsession;
+        $qs = MemoryQsession::make();
         xassert_eqq(UserSecurityEvent::session_user_add($qs, "estrin@usc.edu"), 0);
         xassert_eqq($qs->get("u"), "estrin@usc.edu");
         xassert_eqq($qs->get("us"), null); // one account needs no list

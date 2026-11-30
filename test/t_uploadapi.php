@@ -1689,7 +1689,7 @@ In thee!
     }
 
     function test_form_upload_errors_reported() {
-        $qreq = TestQreq::user_get($this->user, [], new MemoryQsession("uploaderrs", []))
+        $qreq = TestQreq::user_get($this->user, [], MemoryQsession::make("uploaderrs", []))
             ->set_annex("upload_errors", [MessageItem::error("<0>Uploaded file too large")]);
         $old_main = Qrequest::$main_request;
         Qrequest::set_main_request($qreq);

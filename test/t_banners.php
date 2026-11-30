@@ -23,7 +23,7 @@ class Banners_Tester {
     private function make_qreq(Contact $user) {
         $qreq = new Qrequest("GET");
         $qreq->set_user($user);
-        $qreq->set_qsession(new MemoryQsession);
+        $qreq->set_qsession(MemoryQsession::make());
         return $qreq;
     }
 

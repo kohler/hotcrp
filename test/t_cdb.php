@@ -518,7 +518,7 @@ class Cdb_Tester {
         // current user is logged in as both Cengiz and Sophia
         $rev_open = $this->conf->setting("rev_open");
         $this->conf->save_refresh_setting("rev_open", 1);
-        $qsession = new MemoryQsession("dfnoafndwqf", ["us" => ["cengiz@isi.edu", "sophia@dros.nl"]]);
+        $qsession = MemoryQsession::make("dfnoafndwqf", ["us" => ["cengiz@isi.edu", "sophia@dros.nl"]]);
 
         // current user cannot edit Cengiz's review for some random user
         $qreq = (new Qrequest("POST", ["p" => "3", "r" => "{$rrid}", "email" => "betty6@manchette.net"]))
@@ -1170,7 +1170,7 @@ class Cdb_Tester {
         $this->conf->save_refresh_setting("rev_open", 1);
         $u1 = $this->conf->checked_user_by_email($email1);
         $u1->activity_at = Conf::$now;
-        $qsession = new MemoryQsession("fnoaiwnefoiwnf", ["us" => [$email1, $email2]]);
+        $qsession = MemoryQsession::make("fnoaiwnefoiwnf", ["us" => [$email1, $email2]]);
         $paper4 = $this->conf->checked_paper_by_id(4);
         $qreq = (new Qrequest("POST", ["p" => "4", "r" => "{$rrid}", "email" => $email2]))
             ->set_qsession($qsession);

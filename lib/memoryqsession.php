@@ -3,10 +3,15 @@
 // Copyright (c) 2006-2026 Eddie Kohler; see LICENSE.
 
 class MemoryQsession extends Qsession {
-    /** @param ?string $sid
-     * @param array<string,mixed> $sv */
-    function __construct($sid = null, $sv = []) {
-        $this->assign_open($sid ?? "sess_" . base64_encode(random_bytes(15)), $sv);
+    /** Return an open session with ID `$sid` (or a random ID, if `$sid` is
+     * null) and data `$sv`.
+     * @param ?string $sid
+     * @param array<string,mixed> $sv
+     * @return MemoryQsession */
+    static function make($sid = null, $sv = []) {
+        $qs = new MemoryQsession;
+        $qs->assign_open($sid ?? "sess_" . base64_encode(random_bytes(15)), $sv);
+        return $qs;
     }
 
     /** @suppress PhanAccessReadOnlyProperty */

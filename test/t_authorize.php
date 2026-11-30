@@ -152,7 +152,7 @@ class Authorize_Tester {
         // Step 2: Begin authorization request (Authorize_Page::go without ComponentSet).
         // Mint and confirm share one session, as a single browser would: the
         // code is bound to the session that created it.
-        $qs = new MemoryQsession;
+        $qs = MemoryQsession::make();
         $state = base48_encode(random_bytes(16));
         $args = [
             "client_id" => $this->_last_client_id,
@@ -665,7 +665,7 @@ class Authorize_Tester {
         $verifier = base48_encode(random_bytes(32));
 
         // Mint and confirm share one session, as a single browser would.
-        $qs = new MemoryQsession;
+        $qs = MemoryQsession::make();
 
         // Step 1: Begin authorization request
         $state = base48_encode(random_bytes(16));
@@ -817,7 +817,7 @@ class Authorize_Tester {
         } else if (isset($param["client_id"]) || $this->_qs === null) {
             // a new authorization begins in a fresh browser session; a bare
             // `?code=` re-view reuses the session that minted the code
-            $this->_qs = new MemoryQsession;
+            $this->_qs = MemoryQsession::make();
         }
         $qreq = TestQreq::user_get($user, $param, $this->_qs)->set_page("authorize");
         Qrequest::set_main_request($qreq);
@@ -1230,7 +1230,7 @@ class Authorize_Tester {
     #[RequireClass("Uri\\Rfc3986\\Uri")]
     function test_confirmation_goes_to_the_authenticator() {
         // signed in with a password: the confirmation is asked for on this site
-        $qs = new MemoryQsession;
+        $qs = MemoryQsession::make();
         UserSecurityEvent::session_user_add($qs, $this->u_chair->email);
         [$how, $url] = $this->authorize_confirm_with_cs($this->max_age_code($qs), $qs);
         xassert_eqq($how, "redirect");
@@ -1248,7 +1248,7 @@ class Authorize_Tester {
         ]]);
         $this->conf->refresh_settings();
         try {
-            $qs = new MemoryQsession;
+            $qs = MemoryQsession::make();
             UserSecurityEvent::session_user_add($qs, $this->u_chair->email);
             $code = $this->max_age_code($qs);
             $sqreq = TestQreq::user_get($this->u_chair, [], $qs);
@@ -1281,7 +1281,7 @@ class Authorize_Tester {
             $u->change_password("confirm-test-password");
             $u = $this->conf->fresh_user_by_email($u->email);
             xassert($u->can_use_password());
-            $qs = new MemoryQsession;
+            $qs = MemoryQsession::make();
             UserSecurityEvent::session_user_add($qs, $u->email);
             $qreq = TestQreq::user_get($u, [], $qs)->set_page("profile");
             Qrequest::set_main_request($qreq);
@@ -1315,7 +1315,7 @@ class Authorize_Tester {
      * attested, so it can still answer a client's `max_age`. */
     function test_roundtrip_does_not_replace_attested_event() {
         $u = $this->u_chair;
-        $qs = new MemoryQsession;
+        $qs = MemoryQsession::make();
         UserSecurityEvent::session_user_add($qs, $u->email);
         $qreq = TestQreq::user_get($u, [], $qs);
         $use = UserSecurityEvent::make($u->email, UserSecurityEvent::TYPE_OAUTH,
@@ -1359,7 +1359,7 @@ class Authorize_Tester {
         $this->conf->refresh_settings();
         try {
             xassert(!$this->u_chair->can_use_password());
-            $qs = new MemoryQsession;
+            $qs = MemoryQsession::make();
             UserSecurityEvent::session_user_add($qs, $this->u_chair->email);
             $code = $this->max_age_code($qs);
             $sqreq = TestQreq::user_get($this->u_chair, [], $qs);
@@ -1414,7 +1414,7 @@ class Authorize_Tester {
      * configured on the site. */
     #[RequireClass("Uri\\Rfc3986\\Uri")]
     function test_unconfirmable_account_is_not_a_dead_end() {
-        $qs = new MemoryQsession;
+        $qs = MemoryQsession::make();
         UserSecurityEvent::session_user_add($qs, $this->u_chair->email);
         $code = $this->max_age_code($qs);
 
@@ -1443,7 +1443,7 @@ class Authorize_Tester {
      * refused as a selection the user has to make. */
     #[RequireClass("Uri\\Rfc3986\\Uri")]
     function test_prompt_none_addresses_a_hinted_account() {
-        $qs = new MemoryQsession;
+        $qs = MemoryQsession::make();
         UserSecurityEvent::session_user_add($qs, $this->u_chair->email);
         $uindex = UserSecurityEvent::session_user_add($qs, $this->u_mgbaker->email);
         xassert($uindex > 0);
@@ -1485,7 +1485,7 @@ class Authorize_Tester {
     #[RequireClass("Uri\\Rfc3986\\Uri")]
     function test_confirmation_resumes_a_bot_consent() {
         $bot = $this->make_bot("resumebot@" . Contact::BOT_EMAIL_DOMAIN);
-        $qs = new MemoryQsession;
+        $qs = MemoryQsession::make();
         $param = [
             "client_id" => "confclient",
             "redirect_uri" => "https://conf1.example.com/cb",
@@ -1529,7 +1529,7 @@ class Authorize_Tester {
      * lands the confirmation. */
     #[RequireClass("Uri\\Rfc3986\\Uri")]
     function test_confirmation_resumes_the_consented_scope() {
-        $qs = new MemoryQsession;
+        $qs = MemoryQsession::make();
         $param = [
             "client_id" => "confclient",
             "redirect_uri" => "https://conf1.example.com/cb",
@@ -1569,7 +1569,7 @@ class Authorize_Tester {
     #[RequireClass("Uri\\Rfc3986\\Uri")]
     function test_silent_consent_cannot_name_a_different_grantee() {
         $bot = $this->make_bot("silentbot@" . Contact::BOT_EMAIL_DOMAIN);
-        $qs = new MemoryQsession;
+        $qs = MemoryQsession::make();
         $param = [
             "client_id" => "confclient",
             "redirect_uri" => "https://conf1.example.com/cb",
@@ -1606,7 +1606,7 @@ class Authorize_Tester {
      * on a site that would otherwise have to show a consent page. */
     #[RequireClass("Uri\\Rfc3986\\Uri")]
     function test_prompt_none_uses_a_recorded_authorization() {
-        $qs = new MemoryQsession;
+        $qs = MemoryQsession::make();
         $param = [
             "client_id" => "confclient",
             "redirect_uri" => "https://conf1.example.com/cb",
@@ -2304,7 +2304,7 @@ class Authorize_Tester {
         $jr = call_api("=oauthregister", $this->u_empty,
             TestQreq::post_json(["redirect_uris" => ["https://dro.com/"]]));
         xassert(isset($jr->client_id));
-        $qs = new MemoryQsession;
+        $qs = MemoryQsession::make();
         $qreq = TestQreq::user_get($this->u_chair, [
             "client_id" => $jr->client_id, "redirect_uri" => "https://dro.com/",
             "response_type" => "code", "state" => "S", "scope" => "read"
@@ -2362,7 +2362,7 @@ class Authorize_Tester {
         ];
 
         // session A mints a code
-        $qsA = new MemoryQsession;
+        $qsA = MemoryQsession::make();
         $qreq = TestQreq::user_get($this->u_chair, $args, $qsA)->set_page("authorize");
         Qrequest::set_main_request($qreq);
         $code = null;
@@ -2374,7 +2374,7 @@ class Authorize_Tester {
         xassert_neqq($code, null);
 
         // a different signed-in session cannot even view the code's consent page
-        $qsB = new MemoryQsession;
+        $qsB = MemoryQsession::make();
         $gqB = TestQreq::user_get($this->u_chair, ["code" => $code], $qsB)->set_page("authorize");
         Qrequest::set_main_request($gqB);
         xassert(!$this->authconfirm_redirects($gqB));
@@ -2409,7 +2409,7 @@ class Authorize_Tester {
             $jr = call_api("=oauthregister", $this->u_empty,
                 TestQreq::post_json(["redirect_uris" => ["https://dall.com/"]]));
             xassert(isset($jr->client_id));
-            $qs = new MemoryQsession;
+            $qs = MemoryQsession::make();
             $qreq = TestQreq::user_get($this->u_chair, [
                 "client_id" => $jr->client_id, "redirect_uri" => "https://dall.com/",
                 "response_type" => "code", "state" => "S", "scope" => "read"
@@ -2527,7 +2527,7 @@ class Authorize_Tester {
         // once this session has consented to the client at this redirect URI,
         // the user has vouched for the destination, so a silent request's
         // error goes back to the client
-        $qs = new MemoryQsession;
+        $qs = MemoryQsession::make();
         unset($param["prompt"]);
         [$how, $code] = $this->authorize_run($param, $qs);
         xassert_eqq($how, "code");
@@ -3871,7 +3871,7 @@ class Authorize_Tester {
         $u = $this->u_chair;
         try {
             xassert(!$u->can_use_password());
-            $qs = new MemoryQsession;
+            $qs = MemoryQsession::make();
             UserSecurityEvent::session_user_add($qs, $u->email);
             $qreq = TestQreq::user_get($u, [], $qs)->set_page("profile");
             Qrequest::set_main_request($qreq);
@@ -3976,7 +3976,7 @@ class Authorize_Tester {
             "client_id" => "confclient", "redirect_uri" => "https://conf1.example.com/cb",
             "response_type" => "code", "state" => "S", "scope" => "read", "prompt" => "none"
         ];
-        $qs = new MemoryQsession("emptyslot", ["us" => ["", $this->u_chair->email], "u" => $this->u_chair->email]);
+        $qs = MemoryQsession::make("emptyslot", ["us" => ["", $this->u_chair->email], "u" => $this->u_chair->email]);
         [$how, $url] = $this->authorize_outcome($param, $this->u_empty, $qs);
         xassert_eqq($how, "redirect");
         xassert_str_ends_with(parse_url($url ?? "", PHP_URL_PATH) ?? "", "u/1/authorize");
@@ -4242,7 +4242,7 @@ class Authorize_Tester {
         $this->conf->refresh_settings();
 
         $authorize = function ($rest) {
-            $this->_qs = new MemoryQsession;
+            $this->_qs = MemoryQsession::make();
             $qreq = TestQreq::user_get($this->u_chair, $rest + [
                 "client_id" => "nosecret-client",
                 "redirect_uri" => "https://nosecret.example.com/cb",
@@ -5401,7 +5401,7 @@ class Authorize_Tester {
      * @return array{UserStatus,Qrequest} */
     private function developer_us($user, $req = []) {
         $qreq = (new Qrequest("POST", $req))->approve_token();
-        $qreq->set_conf($this->conf)->set_qsession(new MemoryQsession);
+        $qreq->set_conf($this->conf)->set_qsession(MemoryQsession::make());
         UserSecurityEvent::session_user_add($qreq->qsession(), $user->email);
         UserSecurityEvent::make($user->email)
             ->set_reason(UserSecurityEvent::REASON_REAUTH)
@@ -5665,7 +5665,7 @@ class Authorize_Tester {
      * @return ?string */
     private function authorization_code($client_id, $redirect_uri, $user, $scope = "read") {
         // mint in a fresh browser session; the confirm step reuses it
-        $this->_qs = new MemoryQsession;
+        $this->_qs = MemoryQsession::make();
         $qreq = TestQreq::user_get($user, [
             "client_id" => $client_id, "redirect_uri" => $redirect_uri,
             "response_type" => "code", "state" => "S", "scope" => $scope
@@ -5852,7 +5852,7 @@ class Authorize_Tester {
             "grant/1/id" => "L." . $this->_last_client_id,
             "grant/1/delete" => 1
         ]))->approve_token();
-        $qreq->set_qsession(new MemoryQsession);
+        $qreq->set_qsession(MemoryQsession::make());
         UserSecurityEvent::session_user_add($qreq->qsession(), $email);
         UserSecurityEvent::make($email)
             ->set_reason(UserSecurityEvent::REASON_REAUTH)
