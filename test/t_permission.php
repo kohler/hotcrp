@@ -1156,6 +1156,19 @@ class Permission_Tester {
         xassert($this->u_marina->is_manager());
     }
 
+    function test_disabled_chair_cannot_act_as() {
+        // disabling an account leaves its roles alone, but the checks that
+        // lock out a disabled account apply to the user `activate` returns
+        $chair = $this->conf->fresh_user_by_email("chair@_.com");
+        $chair->cflags |= Contact::CF_UDISABLED;
+        xassert($chair->privChair);
+        xassert($chair->is_disabled());
+        $u = $chair->activate(TestQreq::get(["actas" => "estrin@usc.edu"]), true);
+        xassert_eqq($u, $chair);
+        xassert(!$u->is_actas_user());
+        xassert($u->is_disabled());
+    }
+
     /** `hidden_papers` (set by Contact::actas_user when a chair conflicted with
      * a paper managed by someone else "becomes" a user) forces can_view_paper()
      * to false at the top, but the rights/admin computation never consults it,

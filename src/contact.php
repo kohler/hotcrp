@@ -890,7 +890,8 @@ final class Contact extends ContactPermissions implements JsonSerializable {
         }
         if (!$email
             || strcasecmp($email, $this->email) === 0
-            || !$this->privChair) {
+            || !$this->privChair
+            || $this->is_dormant()) {
             return $this;
         }
 
