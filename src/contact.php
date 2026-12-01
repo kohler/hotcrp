@@ -134,9 +134,6 @@ final class Contact extends ContactPermissions implements JsonSerializable {
     public $roles = 0;
     /** @var int */
     public $role_mask = self::ROLE_DBMASK;
-    /** @var int
-     * @deprecated */
-    private $disabled; // XXX delete this
     /** @var ?int */
     public $primaryContactId;
     /** @var ?string */

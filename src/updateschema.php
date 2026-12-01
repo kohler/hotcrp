@@ -764,41 +764,21 @@ set ordinal=(t.maxOrdinal+1) where commentId={$row[1]}");
 
     /** @param string $table
      * @return true */
-    private function v259_add_affiliation_to_unaccented_name($table) {
+    private function v259_v333_refold_unaccented_name($table) {
         $this->conf->qe("lock tables {$table} write");
-        $users = [];
-        $result = $this->conf->qe("select * from {$table}");
-        while (($u = Contact::fetch($result, $this->conf))) {
-            $users[] = $u;
-        }
-        Dbl::free($result);
-
-        $cleanf = Dbl::make_multi_ql_stager($this->conf->dblink);
-        foreach ($users as $u) {
-            $cleanf("update {$table} set unaccentedName=? where contactId=?", strtolower(UnicodeHelper::deaccent($u->searchable_name())), $u->contactId);
-        }
-        $cleanf(null);
-        $this->conf->qe("unlock tables");
-        return true;
-    }
-
-    /** @param string $table
-     * @return true */
-    private function v333_refold_unaccented_name($table) {
-        $this->conf->qe("lock tables {$table} write");
-        $updates = [];
-        $result = $this->conf->qe("select * from {$table}");
-        while (($u = Contact::fetch($result, $this->conf))) {
-            $n = $u->db_searchable_name();
-            if ($n !== $u->unaccentedName) {
-                $updates[] = [$n, $u->contactId];
+        $upd = [];
+        $result = $this->conf->qe("select contactId, firstName, lastName, affiliation, unaccentedName from {$table}");
+        while (($u = $result->fetch_object())) {
+            $un = Contact::make_db_searchable_name($u->firstName, $u->lastName, $u->affiliation);
+            if ($un !== $u->unaccentedName) {
+                $upd[(int) $u->contactId] = $un;
             }
         }
         Dbl::free($result);
 
         $cleanf = Dbl::make_multi_ql_stager($this->conf->dblink);
-        foreach ($updates as $nu) {
-            $cleanf("update {$table} set unaccentedName=? where contactId=?", $nu[0], $nu[1]);
+        foreach ($upd as $id => $un) {
+            $cleanf("update {$table} set unaccentedName=? where contactId=?", $un, $id);
         }
         $cleanf(null);
         $this->conf->qe("unlock tables");
@@ -3042,8 +3022,8 @@ set ordinal=(t.maxOrdinal+1) where commentId={$row[1]}");
         if ($conf->sversion === 258
             && $conf->ql_ok("alter table ContactInfo change `unaccentedName` `unaccentedName` varbinary(2048) NOT NULL DEFAULT ''")
             && $conf->ql_ok("alter table DeletedContactInfo change `unaccentedName` `unaccentedName` varbinary(2048) NOT NULL DEFAULT ''")
-            && $this->v259_add_affiliation_to_unaccented_name("ContactInfo")
-            && $this->v259_add_affiliation_to_unaccented_name("DeletedContactInfo")) {
+            && $this->v259_v333_refold_unaccented_name("ContactInfo")
+            && $this->v259_v333_refold_unaccented_name("DeletedContactInfo")) {
             $conf->update_schema_version(259);
         }
         if ($conf->sversion === 259
@@ -3422,8 +3402,8 @@ set ordinal=(t.maxOrdinal+1) where commentId={$row[1]}");
             $conf->update_schema_version(333);
         }
         if ($conf->sversion === 333
-            && $this->v333_refold_unaccented_name("ContactInfo")
-            && $this->v333_refold_unaccented_name("DeletedContactInfo")) {
+            && $this->v259_v333_refold_unaccented_name("ContactInfo")
+            && $this->v259_v333_refold_unaccented_name("DeletedContactInfo")) {
             $conf->update_schema_version(334);
         }
         if ($conf->sversion === 334
