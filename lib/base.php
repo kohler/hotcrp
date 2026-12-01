@@ -160,17 +160,16 @@ function commajoin($what, $joinword = "and") {
         return $what[0];
     } else if ($c === 2) {
         return "{$what[0]} {$joinword} {$what[1]}";
-    } else {
-        $last = array_pop($what);
-        foreach ($what as &$w) {
-            if (str_ends_with($w, "</span>")) {
-                $w = substr($w, 0, -7) . ",</span>";
-            } else {
-                $w .= ",";
-            }
-        }
-        return join(" ", $what) . " {$joinword} {$last}";
     }
+    $last = array_pop($what);
+    foreach ($what as &$w) {
+        if (str_ends_with($w, "</span>")) {
+            $w = substr($w, 0, -7) . ",</span>";
+        } else {
+            $w .= ",";
+        }
+    }
+    return join(" ", $what) . " {$joinword} {$last}";
 }
 
 /** @param string $str

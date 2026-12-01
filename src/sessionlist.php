@@ -403,14 +403,16 @@ class SessionList {
         return $list;
     }
 
-    /** @param Contact $user
+    /** Return this list's site-relative URL. If `$user` is given, include
+     * their default URL parameters.
+     * @param ?Contact $user
      * @return ?string */
     function full_site_relative_url($user) {
         if ($this->urlbase === null) {
             return null;
         }
         $args = [];
-        foreach ($user->hoturl_defaults() as $k => $v) {
+        foreach ($user ? $user->hoturl_defaults() : [] as $k => $v) {
             $args[$k] = urlencode($v);
         }
         $url = $this->urlbase;

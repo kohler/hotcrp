@@ -1715,8 +1715,10 @@ class PaperSearch extends MessageSet {
         return $x;
     }
 
-    /** @return string */
-    function url_site_relative_raw($args = []) {
+    /** @param array<string,mixed> $args
+     * @param int $flags
+     * @return string */
+    function url_site_relative_raw($args = [], $flags = 0) {
         $basepage = $this->_urlbase ?? "search";
         $xargs = [];
         if (!array_key_exists("q", $args)
@@ -1731,7 +1733,7 @@ class PaperSearch extends MessageSet {
             $xargs["reviewer"] = $this->_reviewer_user->email;
         }
         $xargs = array_merge($xargs, $this->_urlbase_args ?? [], $args);
-        return $this->conf->hoturl($basepage, $xargs, Conf::HOTURL_SITEREL);
+        return $this->conf->hoturl($basepage, $xargs, Conf::HOTURL_SITEREL | $flags);
     }
 
     /** @return string */
@@ -1814,7 +1816,7 @@ class PaperSearch extends MessageSet {
 
         $args["q"] = null;
         return (new SessionList($listid, $ids, $this->description($listname)))
-            ->set_urlbase($this->url_site_relative_raw($args))
+            ->set_urlbase($this->url_site_relative_raw($args, Conf::HOTURL_NO_DEFAULTS))
             ->set_highlight(!!$this->field_highlighters());
     }
 

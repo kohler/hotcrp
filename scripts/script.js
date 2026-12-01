@@ -1564,8 +1564,9 @@ function url_absolute(url, loc) {
 }
 
 function hoturl_absolute_base() {
-    if (!siteinfo.absolute_base)
+    if (!siteinfo.absolute_base) {
         siteinfo.absolute_base = url_absolute(siteinfo.base);
+    }
     return siteinfo.absolute_base;
 }
 
@@ -3902,7 +3903,7 @@ function tracker_html(tr) {
         t += '<div class="'.concat(logo_class, '">', logo, '</div>');
     var rows = [], i, wwidth = $(window).width();
     if (!tr.papers || !tr.papers[0]) {
-        rows.push('<td><a href="' + escape_html(siteinfo.site_relative + tr.url) + '">Discussion list</a></td>');
+        rows.push('<td><a href="' + escape_html(hoturl(tr.url)) + '">Discussion list</a></td>');
     } else {
         for (i = tr.paper_offset; i < tr.papers.length; ++i)
             rows.push(tracker_paper_columns(tr, i, wwidth));
@@ -10072,9 +10073,8 @@ function update_digest(info) {
         return false;
     } else if (add) {
         return digests[found][0];
-    } else {
-        return {ids: digests[found][1], sorted_ids: digests[found][3] || null};
     }
+    return {ids: digests[found][1], sorted_ids: digests[found][3] || null};
 }
 Hotlist = function (s) {
     this.str = s || "";
@@ -10345,17 +10345,14 @@ handle_ui.on("click.js-sq", function () {
         q = "order:" + this.firstChild.firstChild.data;
     }
     const hle = this.closest(".has-hotlist");
+    let urlbase = "search";
     if (hle && hle.nodeName !== "BODY") {
         if (hle.hasAttribute("data-search-view")) {
             q += " " + hle.getAttribute("data-search-view");
         }
-        const urlbase = Hotlist.at(hle).urlbase();
-        if (urlbase) {
-            this.href = siteinfo.site_relative + hoturl_add(urlbase, "q=" + urlencode(q));
-            return;
-        }
+        urlbase = Hotlist.at(hle).urlbase() || urlbase;
     }
-    this.href = siteinfo.site_relative + "search?q=" + urlencode(q);
+    this.href = hoturl(hoturl_add(urlbase, "q=" + urlencode(q)));
 });
 
 

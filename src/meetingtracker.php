@@ -320,7 +320,7 @@ class MeetingTracker_Config implements JsonSerializable {
         $tc->trackerid = $trackerid;
         $tc->listid = $xlist->listid;
         $tc->ids = $xlist->ids;
-        $tc->url = $xlist->full_site_relative_url($user);
+        $tc->url = $xlist->full_site_relative_url(null);
         $tc->description = $xlist->description;
         $tc->start_at = $start_at;
         $tc->position_at = $position_at;

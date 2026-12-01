@@ -5311,6 +5311,7 @@ class Conf {
         // Javascript settings to set before script.js
         $nav = $qreq->navigation();
         $siteinfo = [
+            "site" => $nav->site_path,
             "site_relative" => $nav->site_path_relative,
             "base" => $nav->base_path,
             "suffix" => $nav->php_suffix,

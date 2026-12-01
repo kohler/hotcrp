@@ -2161,7 +2161,7 @@ final class Contact extends ContactPermissions implements JsonSerializable {
     }
 
 
-    /** @return array<string,string> -- Note that return values are urlencoded */
+    /** @return array<string,string> */
     function hoturl_defaults() {
         return $this->_hoturl_defaults ?? [];
     }

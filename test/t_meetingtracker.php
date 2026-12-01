@@ -375,6 +375,36 @@ class MeetingTracker_Tester {
         xassert_eqq($search($this->u_marina, "9-11"), null);
     }
 
+    function test_url_omits_creator_identity() {
+        $qreq = TestQreq::get(["actas" => "estrin@usc.edu"]);
+        $chair = $this->conf->fresh_user_by_email("chair@_.com");
+        $qreq->set_user($chair);
+        $as = $chair->activate($qreq, true);
+        xassert($as->is_actas_user());
+        $as->set_default_cap_param("hcavSECRET", true);
+        $qreq->set_user($as);
+        Qrequest::set_main_request($qreq);
+
+        // list URLs gain the viewer's defaults only when rendered
+        $srch = new PaperSearch($as, ["q" => "1 3", "t" => "all"]);
+        $xlist = $srch->session_list_object();
+        $listinfo = $xlist->info_string();
+        xassert_not_str_contains($listinfo, "hcavSECRET");
+        xassert_not_str_contains($listinfo, "actas");
+        xassert_str_contains($xlist->full_site_relative_url($as), "cap=hcavSECRET");
+        xassert_str_contains($xlist->full_site_relative_url($as), "actas=");
+
+        $j = $this->trackerconfig($as, ["id" => "new", "listinfo" => $listinfo, "p" => "1"]);
+        xassert($j->ok);
+        $tr = $j->new_trackerid;
+        $ti = $this->visible_trackers($this->u_marina)[$tr] ?? null;
+        xassert(!!$ti);
+        xassert_eqq($ti->url, "search?t=all&q=1+3");
+        xassert_not_str_contains($ti->listinfo, "hcavSECRET");
+        xassert_not_str_contains($ti->listinfo, "actas");
+        $this->stop_tracker($tr);
+    }
+
     function test_cleanup() {
         $this->conf->save_setting("__tracker", null);
         $this->conf->save_setting("__tracker_kiosk", null);

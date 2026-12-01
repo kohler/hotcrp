@@ -1569,7 +1569,7 @@ class ContactList {
                 }
             }
             $l = (new SessionList("u/{$listlink}", $ids, $listtitle))
-                ->set_urlbase($this->conf->hoturl("users", ["t" => $listlink], Conf::HOTURL_SITEREL));
+                ->set_urlbase($this->conf->hoturl("users", ["t" => $listlink], Conf::HOTURL_SITEREL | Conf::HOTURL_NO_DEFAULTS));
             echo " has-hotlist\" data-hotlist=\"", htmlspecialchars($l->info_string());
         }
         echo "\">";
