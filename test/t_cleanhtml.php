@@ -432,4 +432,63 @@ class CleanHTML_Tester {
         xassert_eqq($ch->clean('<p<b><a></b><li><p><tr>'), null);
         xassert_eqq($ch->clean('</ul><b><code></b></b>'), null);
     }
+
+    function test_fix_adoption_agency_limit() {
+        $ch = new CleanHTML(CleanHTML::CLEAN_FIX);
+        // a formatting element is closed and reopened a limited number of times
+        $n = 8;
+        xassert_eqq($ch->clean(str_repeat('<b>', $n) . '<i>X' . str_repeat('</b>', $n) . 'Y</i>'),
+            str_repeat('<b>', $n) . '<i>X' . str_repeat('</i></b><i>', $n) . 'Y</i>');
+        xassert_eqq($ch->clean(str_repeat('<b>', $n + 1) . '<i>X' . str_repeat('</b>', $n + 1) . 'Y</i>'), null);
+        // so the fixed text cannot be much larger than the input
+        $a = '<a href="' . str_repeat('u', 1000) . '">';
+        xassert_eqq($ch->clean(str_repeat('<b>', 100) . $a . str_repeat('</b>', 100) . '</a>'), null);
+        xassert_eqq($ch->clean(str_repeat('<b>', 100) . str_repeat('<i>', 100)
+            . str_repeat('</b>', 100) . str_repeat('</i>', 100)), null);
+        // and close tags that match nothing do not each search a deep stack
+        xassert_eqq($ch->clean(str_repeat('<i>', 120) . str_repeat('</b>', 4000)), null);
+        xassert_eqq($ch->clean(str_repeat('<span>', 120) . str_repeat('</p>', 4000) . str_repeat('</span>', 120)),
+            str_repeat('<span>', 120) . str_repeat('<p></p>', 4000) . str_repeat('</span>', 120));
+        xassert_eqq($ch->clean('<p>' . str_repeat('<span>', 3) . '</p>'), null);
+        // the limit is per element: separate misnestings are all repaired
+        xassert_eqq($ch->clean(str_repeat('<b><i>X</b>Y</i>', 100)),
+            str_repeat('<b><i>X</i></b><i>Y</i>', 100));
+    }
+
+    function test_max_errors() {
+        $ch = new CleanHTML;
+        xassert_eqq($ch->clean(str_repeat('</b>', 20)), null);
+        $ml = $ch->message_list();
+        xassert_eqq(count($ml), 11);
+        xassert_eqq(count(array_filter($ml, fn($mi) => $mi->status === MessageSet::ERROR)), 10);
+        xassert_eqq($ml[10]->status, MessageSet::WARNING_NOTE);
+        // informative messages accompany only reported errors
+        xassert_eqq($ch->clean('<span>' . str_repeat('</b>', 20) . '</span>'), null);
+        $ml = $ch->message_list();
+        xassert_eqq(count($ml), 21);
+        xassert_eqq(count(array_filter($ml, fn($mi) => $mi->status === MessageSet::ERROR)), 10);
+        // errors are counted per call
+        xassert_eqq($ch->clean('</b>'), null);
+        xassert_eqq(count($ch->message_list()), 1);
+    }
+
+    function test_max_depth() {
+        foreach ([0, CleanHTML::CLEAN_FIX] as $flags) {
+            foreach ([0, 512] as $max_depth) {
+                $ch = (new CleanHTML($flags))->set_max_depth($max_depth);
+                $n = $max_depth ? : 128;
+                $t = str_repeat('<span>', $n) . 'X' . str_repeat('</span>', $n);
+                xassert_eqq($ch->clean($t), $t);
+                $t = str_repeat('<span>', $n + 1) . 'X' . str_repeat('</span>', $n + 1);
+                xassert_eqq($ch->clean($t), null);
+                xassert_eqq(count($ch->message_list()), 1);
+            }
+        }
+        // depth is maintained when the adoption agency removes an element
+        $ch = new CleanHTML(CleanHTML::CLEAN_FIX);
+        $t = str_repeat('<span>', 125) . '<b><i><i>X</b><span>Y</span></i></i>'
+            . str_repeat('</span>', 125);
+        xassert_eqq($ch->clean($t), str_repeat('<span>', 125) . '<b><i><i>X</i></i></b><i><i><span>Y</span></i></i>'
+            . str_repeat('</span>', 125));
+    }
 }

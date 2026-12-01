@@ -13,6 +13,8 @@ class CleanHTMLTag {
     public $tagfl;
     /** @var string */
     public $opener;
+    /** @var int */
+    public $nadopt = 0;
     /** @var ?CleanHTMLTag */
     public $next;
 
@@ -50,6 +52,16 @@ class CleanHTML {
     private $fixed_by_adoption = false;
     /** @var int */
     private $autoclosed_p = 0;
+    /** @var int */
+    private $nerrors = 0;
+    /** @var int */
+    private $depth = 0;
+    /** @var int */
+    private $p_depth = 0;
+    /** @var int */
+    private $max_depth = self::DEFAULT_MAX_DEPTH;
+    /** @var int */
+    private $max_errors = self::DEFAULT_MAX_ERRORS;
     /** @var ?string */
     private $base_url;
 
@@ -91,6 +103,16 @@ class CleanHTML {
     const SCP = 16;                 // Bitshift for scope established by tag
     const REQSCP1 = 21;             // Bitshift for scope required by tag
     const REQSCP2 = 26;             // Bitshift for scope required by tag
+
+    // Maximum number of times CLEAN_FIX will close and reopen a given
+    // formatting element to repair misnested close tags
+    const MAX_ADOPT = 8;
+
+    // Maximum depth of HTML tags before error
+    const DEFAULT_MAX_DEPTH = 128;
+
+    // Maximum number of errors reported by one call to `clean`
+    const DEFAULT_MAX_ERRORS = 10;
 
     /** @var array<string,int> */
     static private $base_tagflags = [
@@ -267,6 +289,20 @@ class CleanHTML {
         return $this;
     }
 
+    /** @param int $max_depth
+     * @return $this */
+    function set_max_depth($max_depth) {
+        $this->max_depth = $max_depth <= 0 ? self::DEFAULT_MAX_DEPTH : $max_depth;
+        return $this;
+    }
+
+    /** @param ?int $max_errors
+     * @return $this */
+    function set_max_errors($max_errors) {
+        $this->max_errors = $max_errors ?? 0;
+        return $this;
+    }
+
     /** @param string $tag
      * @param int $flag
      * @return $this */
@@ -278,8 +314,15 @@ class CleanHTML {
     /** @param string $str
      * @param int $pos1
      * @param int $pos2
-     * @return MessageItem */
+     * @return ?MessageItem */
     private function lerror($str, $pos1, $pos2) {
+        ++$this->nerrors;
+        if ($this->max_errors > 0 && $this->nerrors > $this->max_errors) {
+            if ($this->nerrors === $this->max_errors + 1) {
+                $this->ml[] = MessageItem::warning_note("<0>Further errors not reported");
+            }
+            return null;
+        }
         $mi = MessageItem::error($str);
         $mi->pos1 = $pos1;
         $mi->pos2 = $pos2;
@@ -305,23 +348,23 @@ class CleanHTML {
         return MessageItem::inform("<0>The <{$tag}> tag can only appear inside " . commajoin($tlist) . ".");
     }
 
-    /** @param string $tag
-     * @return bool */
-    private function has_open_tag($tag) {
-        for ($t = $this->opentags; $t !== null; $t = $t->next) {
-            if ($t->tag === $tag) {
-                return true;
-            }
-        }
-        return false;
-    }
-
     /** @return string */
     private function here() {
         if ($this->opentags) {
             return "inside <{$this->opentags->tag}>";
         }
         return "here";
+    }
+
+    /** @param int &$curtf */
+    private function pop_tag(&$curtf) {
+        $t = $this->opentags;
+        $this->opentags = $this->opentags->next;
+        if ($t->tag === "p") {
+            --$this->p_depth;
+        }
+        --$this->depth;
+        $curtf = $t->tagfl;
     }
 
     /** @param int &$curtf
@@ -337,13 +380,11 @@ class CleanHTML {
         if (($tagtf & self::F_CLOSEP) !== 0) {
             while (($curtf & self::F_FORMAT) !== 0) {
                 $insertion .= "</{$this->opentags->tag}>";
-                $curtf = $this->opentags->tagfl;
-                $this->opentags = $this->opentags->next;
+                $this->pop_tag($curtf);
             }
             if ($this->opentags && $this->opentags->tag === "p") {
                 $insertion .= "</p>";
-                $curtf = $this->opentags->tagfl;
-                $this->opentags = $this->opentags->next;
+                $this->pop_tag($curtf);
                 ++$this->autoclosed_p;
             }
         }
@@ -355,8 +396,7 @@ class CleanHTML {
                    && ($oscp = ($curtf >> self::SCP) & self::SCMASK) !== $pt1
                    && $oscp !== $pt2) {
                 $insertion .= "</{$this->opentags->tag}>";
-                $curtf = $this->opentags->tagfl;
-                $this->opentags = $this->opentags->next;
+                $this->pop_tag($curtf);
             }
         }
         return $insertion;
@@ -377,8 +417,7 @@ class CleanHTML {
         } else if (($tagtf & self::F_CLOSEP) !== 0) {
             while (($curtf & self::F_FORMAT) !== 0) {
                 $insertion .= "</{$this->opentags->tag}>";
-                $curtf = $this->opentags->tagfl;
-                $this->opentags = $this->opentags->next;
+                $this->pop_tag($curtf);
             }
         }
         while ($this->opentags !== null
@@ -388,8 +427,7 @@ class CleanHTML {
                 ++$this->autoclosed_p;
             }
             $insertion .= "</{$this->opentags->tag}>";
-            $curtf = $this->opentags->tagfl;
-            $this->opentags = $this->opentags->next;
+            $this->pop_tag($curtf);
         }
         return $insertion;
     }
@@ -401,15 +439,24 @@ class CleanHTML {
         $prevtag = null;
         $travtag = $this->opentags;
         $travtf = $curtf;
-        $a = $b = "";
+        $a = [];
+        $b = "";
+        // Each formatting element can be passed over (closed and reopened)
+        // at most MAX_ADOPT times, whether or not `$tag` is found. This
+        // keeps total work and inserted text linear in the input.
         while (($travtf & self::F_FORMAT) !== 0) {
             if ($travtag->tag === $tag) {
                 '@phan-var-force CleanHTMLTag $prevtag';
                 $prevtag->next = $travtag->next;
                 $prevtag->tagfl = $travtag->tagfl;
-                return "{$b}</{$tag}>{$a}";
+                --$this->depth;
+                return "{$b}</{$tag}>" . join("", array_reverse($a));
             }
-            $a = ($travtag->opener ?? "<{$travtag->tag}>") . $a;
+            if ($travtag->nadopt >= self::MAX_ADOPT) {
+                break;
+            }
+            ++$travtag->nadopt;
+            $a[] = $travtag->opener ?? "<{$travtag->tag}>";
             $b .= "</{$travtag->tag}>";
             $prevtag = $travtag;
             $travtf = $travtag->tagfl;
@@ -597,6 +644,9 @@ class CleanHTML {
         $this->context = $t;
         $this->fixed_by_adoption = false;
         $this->autoclosed_p = 0;
+        $this->nerrors = 0;
+        $this->depth = 0;
+        $this->p_depth = 0;
 
         $xp = $p = 0;
         $len = strlen($t);
@@ -670,8 +720,9 @@ class CleanHTML {
                     $pt2 = ($tagtf >> self::REQSCP2) & self::SCMASK ? : self::SC_INVALID;
                     $curt = ($curtf >> self::SCP) & self::SCMASK;
                     if ($curt !== $pt1 && $curt !== $pt2) {
-                        $this->lerror("<0>Element not allowed here", $tagp, $endp);
-                        $this->ml[] = $this->inclusion_context($tag, $tagtf);
+                        if ($this->lerror("<0>Element not allowed here", $tagp, $endp)) {
+                            $this->ml[] = $this->inclusion_context($tag, $tagtf);
+                        }
                     }
                 }
                 $p = $tagp + 1 + strlen($m[1]) + strlen($m[2]) + strlen($m[3]);
@@ -716,8 +767,15 @@ class CleanHTML {
                 if (($tagtf & self::F_VOID) !== 0) {
                     continue;
                 }
-                $opentag = substr($x, $tagstart) . ">";
                 $this->opentags = new CleanHTMLTag($tag, $tagp, $endp, $curtf, $this->opentags);
+                ++$this->depth;
+                if ($this->depth > $this->max_depth) {
+                    $this->lerror("<0>HTML tags nested too deeply", $tagp, $endp);
+                    return $this->fail();
+                }
+                if ($tag === "p") {
+                    ++$this->p_depth;
+                }
                 if (($tagtf & self::F_FORMAT) !== 0
                     && strlen($x) > $tagstart + strlen($tag) + 1) {
                     $this->opentags->opener = substr($x, $tagstart);
@@ -762,8 +820,7 @@ class CleanHTML {
                     $xp = $p;
                 }
                 if ($this->opentags && $this->opentags->tag === $tag) {
-                    $curtf = $this->opentags->tagfl;
-                    $this->opentags = $this->opentags->next;
+                    $this->pop_tag($curtf);
                     if ($endp !== $tagp + 3 + strlen($tag)
                         || $tag !== $m[1]) {
                         $x .= substr($t, $xp, $p - $xp) . "</{$tag}";
@@ -771,7 +828,7 @@ class CleanHTML {
                     }
                 } else if (($this->flags & (self::CLEAN_INLINE | self::CLEAN_FIX)) === self::CLEAN_FIX
                            && $tag === "p"
-                           && !$this->has_open_tag("p")) {
+                           && $this->p_depth === 0) {
                     $x .= substr($t, $xp, $tagp - $xp);
                     if ($this->autoclosed_p > 0) {
                         // Prev `<p>` was implicitly closed; ignore this `</p>`
@@ -781,8 +838,8 @@ class CleanHTML {
                     }
                     $xp = $endp;
                 } else {
-                    $this->lerror("<0>HTML close tag does not match open tag", $tagp, $endp);
-                    if ($this->opentags) {
+                    if ($this->lerror("<0>HTML close tag does not match open tag", $tagp, $endp)
+                        && $this->opentags) {
                         $this->ml[] = $mi = MessageItem::inform("<0>Open tag was here");
                         $mi->pos1 = $this->opentags->pos1;
                         $mi->pos2 = $this->opentags->pos2;
