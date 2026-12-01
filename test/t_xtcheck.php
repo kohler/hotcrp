@@ -88,6 +88,65 @@ class XtCheck_Tester {
         $this->conf->set_opt("xt_check_test", null);
     }
 
+    function test_xt_check_or_after_short_circuited_and() {
+        $xtp = new XtParams($this->conf, null);
+        xassert($xtp->check("deny && allow || allow"));
+        xassert($xtp->check("deny && deny || allow"));
+        xassert(!$xtp->check("deny && allow || !allow"));
+        xassert(!$xtp->check("deny && allow || !(allow || deny)"));
+        xassert(!$xtp->check("deny && allow || !allow && !allow"));
+        xassert($xtp->check("deny || deny && allow || allow"));
+        xassert($xtp->check("(deny && allow || allow) && allow"));
+        xassert(!$xtp->check("allow && (deny && allow || !allow)"));
+
+        // short-circuited operands are not evaluated
+        self::$nchecks = 0;
+        xassert($xtp->check("deny && XtCheck_Tester::check || XtCheck_Tester::check"));
+        xassert_eqq(self::$nchecks, 1);
+        xassert($xtp->check("allow || deny && XtCheck_Tester::check || XtCheck_Tester::check"));
+        xassert_eqq(self::$nchecks, 1);
+    }
+
+    /** @param int $depth
+     * @return array{string,bool,int,int} */
+    static private function random_xt_expr($depth) {
+        // returns [expression, value, number of checks, precedence]
+        $r = mt_rand(0, 9);
+        if ($depth === 0 || $r < 3) {
+            $leaf = ["allow", "deny", "XtCheck_Tester::check"][mt_rand(0, 2)];
+            return [$leaf, $leaf !== "deny", $leaf === "XtCheck_Tester::check" ? 1 : 0, 9];
+        } else if ($r < 5) {
+            [$s, $v, $n, $prec] = self::random_xt_expr($depth - 1);
+            $s = $prec < 9 || mt_rand(0, 4) === 0 ? "({$s})" : $s;
+            return ["!{$s}", !$v, $n, 9];
+        }
+        $op = $r < 7 ? "&&" : "||";
+        $opprec = $op === "&&" ? 2 : 1;
+        [$s1, $v1, $n1, $prec1] = self::random_xt_expr($depth - 1);
+        [$s2, $v2, $n2, $prec2] = self::random_xt_expr($depth - 1);
+        $s1 = $prec1 < $opprec || mt_rand(0, 4) === 0 ? "({$s1})" : $s1;
+        $s2 = $prec2 < $opprec || mt_rand(0, 4) === 0 ? "({$s2})" : $s2;
+        $right = $op === "&&" ? $v1 : !$v1;
+        return ["{$s1} {$op} {$s2}", $right ? $v2 : $v1, $n1 + ($right ? $n2 : 0), $opprec];
+    }
+
+    function test_xt_check_random_expressions() {
+        $xtp = new XtParams($this->conf, null);
+        mt_srand(1);
+        $bad = [];
+        for ($i = 0; $i !== 4000; ++$i) {
+            [$s, $v, $n] = self::random_xt_expr(4);
+            self::$nchecks = 0;
+            $xv = $xtp->check($s);
+            if ($xv !== $v || self::$nchecks !== $n) {
+                $bad[] = "{$s} => " . json_encode($xv) . "/" . self::$nchecks
+                    . ", expected " . json_encode($v) . "/{$n}";
+            }
+        }
+        mt_srand();
+        xassert_eqq(array_slice($bad, 0, 5), []);
+    }
+
     /** A comparison binds to the term it follows, not to whatever the
      * tokenizer reaches next. */
     function test_xt_check_comparison_binding() {

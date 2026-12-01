@@ -255,7 +255,7 @@ class XtParams {
                     return null;
                 }
                 $prec = $ch === "&" ? 2 : 1;
-                $e = self::check_complex_resolve_stack($stk, $e, $prec);
+                self::check_complex_resolve_stack($stk, $e, $eval, $prec);
                 $stk[] = [$prec, $e, $eval];
                 $eval = self::check_complex_want_eval($stk);
                 $e = null;
@@ -264,12 +264,12 @@ class XtParams {
                 if ($e === null) {
                     return null;
                 }
-                $e = self::check_complex_resolve_stack($stk, $e, 1);
+                self::check_complex_resolve_stack($stk, $e, $eval, 1);
                 if (empty($stk)) {
                     return null;
                 }
+                $eval = $stk[count($stk) - 1][2];
                 array_pop($stk);
-                $eval = self::check_complex_want_eval($stk);
                 ++$p;
             } else {
                 if ($e !== null) {
@@ -286,21 +286,22 @@ class XtParams {
             }
         }
         if (!empty($stk) && $e !== null) {
-            $e = self::check_complex_resolve_stack($stk, $e, 1);
+            self::check_complex_resolve_stack($stk, $e, $eval, 1);
         }
         return empty($stk) ? $e : null;
     }
 
     /** @param list<array{int,?bool,bool}> &$stk
-     * @param bool $e
-     * @param int $prec
-     * @return bool */
-    static private function check_complex_resolve_stack(&$stk, $e, $prec) {
+     * @param bool &$e
+     * @param bool &$eval
+     * @param int $prec */
+    static private function check_complex_resolve_stack(&$stk, &$e, &$eval, $prec) {
         $n = count($stk) - 1;
         while ($n >= 0 && $stk[$n][0] >= $prec) {
             $se = array_pop($stk);
             '@phan-var array{int,?bool,bool} $se';
             --$n;
+            $eval = $se[2];
             if ($se[0] === 9) {
                 $e = !$e;
             } else if ($se[0] === 2) {
@@ -309,7 +310,6 @@ class XtParams {
                 $e = $se[1] || $e;
             }
         }
-        return $e;
     }
 
     /** @param list<array{int,?bool,bool}> $stk
