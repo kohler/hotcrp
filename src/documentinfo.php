@@ -85,12 +85,15 @@ class DocumentInfo implements JsonSerializable {
     const FLAG_NO_DOCSTORE = 1;
 
     const DF_GZIP = 1;
+    const DF_BLOCKED = 2;
 
     const DIF_PREFER_S3 = 1;
     const DIF_WAS_INSERTED = 2;
     const DIF_PREFER_INACTIVE = 4;
     const DIF_S3_SIZE_MATCH = 8;
     const DIF_STUB = 16;
+    const DIF_STUB_DFLAGS = 32;
+    const DIF_OVERRIDE_BLOCKED = 64;
 
     /** The `size` of a placeholder document, in memory and in the database.
      * A placeholder has no hash. */
@@ -523,6 +526,18 @@ class DocumentInfo implements JsonSerializable {
         return $this->analyze_content();
     }
 
+    /** Return a copy of this document whose content is available even if
+     * the document is blocked.
+     * @return DocumentInfo */
+    function with_override_blocked() {
+        if (($this->_diflags & self::DIF_OVERRIDE_BLOCKED) !== 0) {
+            return $this;
+        }
+        $d = clone $this;
+        $d->_diflags |= self::DIF_OVERRIDE_BLOCKED;
+        return $d;
+    }
+
     /** @return $this */
     function set_prefer_inactive() {
         $this->_diflags |= self::DIF_PREFER_INACTIVE;
@@ -658,7 +673,12 @@ class DocumentInfo implements JsonSerializable {
         // 2. check db
         // 3. check S3
         // 4. check db as last resort
-        if ($this->content_available()) {
+        if ($this->is_blocked()) {
+            if (!$this->has_error()) {
+                $this->error("<0>Document unavailable");
+            }
+            return false;
+        } else if ($this->content_available()) {
             return true;
         } else if ($this->is_placeholder()) {
             return $this->load_placeholder();
@@ -693,6 +713,52 @@ class DocumentInfo implements JsonSerializable {
      * @return bool */
     function is_stub() {
         return ($this->_diflags & self::DIF_STUB) !== 0;
+    }
+
+    /** Return true iff this document is blocked. Blocked documents cannot
+     * be downloaded, and their content cannot be loaded. Returns false if
+     * this is a copy from `with_override_blocked()`.
+     * @return bool */
+    function is_blocked() {
+        if (($this->_diflags & self::DIF_OVERRIDE_BLOCKED) !== 0) {
+            return false;
+        }
+        if (($this->_diflags & (self::DIF_STUB | self::DIF_STUB_DFLAGS)) === self::DIF_STUB) {
+            self::prefetch_dflags([$this]);
+        }
+        return ($this->dflags & self::DF_BLOCKED) !== 0;
+    }
+
+    /** Load `dflags` for any stub documents in `$docs`.
+     * @param iterable<DocumentInfo> $docs */
+    static function prefetch_dflags($docs) {
+        $need = [];
+        $conf = null;
+        foreach ($docs as $doc) {
+            if (($doc->_diflags & (self::DIF_STUB | self::DIF_STUB_DFLAGS)) === self::DIF_STUB
+                && $doc->paperStorageId > 1
+                && $doc->conf->sversion >= 337) {
+                $conf = $conf ?? $doc->conf;
+                if ($doc->conf === $conf) {
+                    $need[$doc->paperStorageId][] = $doc;
+                }
+            }
+        }
+        if (empty($need)) {
+            return;
+        }
+        $result = $conf->qe("select paperStorageId, dflags from PaperStorage where paperStorageId?a", array_keys($need));
+        while (($row = $result->fetch_row())) {
+            foreach ($need[(int) $row[0]] as $doc) {
+                $doc->dflags = (int) $row[1];
+            }
+        }
+        Dbl::free($result);
+        foreach ($need as $xdocs) {
+            foreach ($xdocs as $doc) {
+                $doc->_diflags |= self::DIF_STUB_DFLAGS;
+            }
+        }
     }
 
     /** If this placeholder’s PaperStorage record has been completed, perhaps
@@ -1393,7 +1459,9 @@ class DocumentInfo implements JsonSerializable {
 
         // assume hash equality + size equality == presence
         $this->_s3_index = 0;
-        if ($s3->head_size($s3k) === $this->size()) {
+        if (($sz = $this->size()) < 0) {
+            return self::STORE_S3_FAILED;
+        } else if ($s3->head_size($s3k) === $sz) {
             return self::STORE_S3_FOUND;
         }
 
@@ -1405,7 +1473,10 @@ class DocumentInfo implements JsonSerializable {
         }
 
         // otherwise put content
-        $r = $s3->start_put($s3k, $this->content(), $this->mimetype, $user_data)->run();
+        if (($content = $this->content()) === false) {
+            return self::STORE_S3_FAILED;
+        }
+        $r = $s3->start_put($s3k, $content, $this->mimetype, $user_data)->run();
         if ($r->status === 200) {
             return self::STORE_S3_PUT;
         }
@@ -1526,6 +1597,7 @@ class DocumentInfo implements JsonSerializable {
         $this->timeReferenced = $edoc->timeReferenced;
         $this->filename = $edoc->filename;
         $this->mimetype = $edoc->mimetype;
+        $this->dflags = $edoc->dflags;
         if ($this->inactive === 0 && $edoc->inactive) {
             $this->_old_prop = $this->_old_prop ?? [];
             $this->_old_prop["inactive"] = $edoc->inactive;
@@ -1539,8 +1611,9 @@ class DocumentInfo implements JsonSerializable {
 
     /** @return string|false */
     function content() {
-        $this->ensure_content();
-        if ($this->content !== null) {
+        if (!$this->ensure_content()) {
+            return false;
+        } else if ($this->content !== null) {
             return $this->content;
         } else if (($path = $this->available_content_file()) !== null) {
             return @file_get_contents($path);
@@ -1560,8 +1633,9 @@ class DocumentInfo implements JsonSerializable {
 
     /** @return ?string */
     function content_file() {
-        $this->ensure_content();
-        if (($path = $this->available_content_file())) {
+        if (!$this->ensure_content()) {
+            return null;
+        } else if (($path = $this->available_content_file())) {
             return $path;
         } else if ($this->content === null) {
             return null;
@@ -1641,9 +1715,11 @@ class DocumentInfo implements JsonSerializable {
      * @param int $flags */
     static function prefetch_content($docs, $flags = 0) {
         $docstore = ($flags & self::FLAG_NO_DOCSTORE) === 0;
+        self::prefetch_dflags($docs);
         $pfdocs = [];
         foreach ($docs as $doc) {
             if (!$doc->is_placeholder()
+                && !$doc->is_blocked()
                 && !$doc->content_available_locally()
                 && $doc->conf->s3_client()) {
                 $doc->_s3_index = $doc->_s3_index ?? 0;
@@ -2438,6 +2514,12 @@ class DocumentInfo implements JsonSerializable {
 
     /** @return bool */
     function prepare_download(Downloader $dopt) {
+        if ($this->is_blocked()) {
+            if (!$this->has_error()) {
+                $this->error("<0>Document unavailable");
+            }
+            return false;
+        }
         if ($this->is_placeholder() && !$this->ensure_content()) {
             if (!$this->has_error()) {
                 $this->error("<0>Document cannot be prepared for download");

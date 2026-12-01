@@ -31,15 +31,22 @@ class GetDocument_ListAction extends ListAction {
         $opt = $user->conf->checked_option_by_id($this->dt);
         $dn = $user->conf->download_prefix . plural_word($opt->id <= 0 ? 2 : 1, $opt->dtype_name()) . ".zip";
         $docset = new DocumentInfoSet($dn);
+        $docs = [];
         foreach ($ssel->paper_set($user) as $row) {
             if (($whyNot = $user->perm_view_option($row, $opt))) {
                 $whyNot->append_to($docset->message_set(), null, 2);
-            } else if (($docs = $row->documents($opt->id))) {
-                foreach ($docs as $doc) {
-                    $docset->add_as($doc, $doc->export_filename());
-                }
+            } else if (($rdocs = $row->documents($opt->id))) {
+                array_push($docs, ...$rdocs);
             } else {
                 $docset->message_set()->append_item(MessageItem::warning_note("<0>#{$row->paperId} has no ‘" . $opt->title() . "’ documents"));
+            }
+        }
+        DocumentInfo::prefetch_dflags($docs);
+        foreach ($docs as $doc) {
+            if ($doc->is_blocked()) {
+                $docset->message_set()->append_item(MessageItem::warning_note("<0>#{$doc->paperId}’s ‘" . $opt->title() . "’ document is unavailable"));
+            } else {
+                $docset->add_as($doc, $doc->export_filename());
             }
         }
         $user->set_overrides($old_overrides);

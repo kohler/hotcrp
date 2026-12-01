@@ -17,6 +17,10 @@ class GetJson_ListAction extends ListAction {
         if ($doc->ensure_content()) {
             $dj->content_file = $doc->export_filename();
             $this->zipdoc->add_as($doc, $dj->content_file);
+        } else {
+            foreach ($doc->message_list() as $mi) {
+                $this->zipdoc->message_set()->append_item($mi->with_landmark($doc->export_filename()));
+            }
         }
     }
     function allow(Contact $user, Qrequest $qreq) {

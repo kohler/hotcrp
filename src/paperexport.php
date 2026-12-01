@@ -36,6 +36,8 @@ class PaperExport {
     /** @var list<callable> */
     private $_on_document_export = [];
 
+    /** @var ?MessageSet */
+    private $_ms;
     /** @var ?CheckFormat */
     private $_cf;
     /** @var ?ReviewForm */
@@ -112,6 +114,17 @@ class PaperExport {
         return $this;
     }
 
+    /** @return MessageSet */
+    function message_set() {
+        $this->_ms = $this->_ms ?? new MessageSet;
+        return $this->_ms;
+    }
+
+    /** @return list<MessageItem> */
+    function message_list() {
+        return $this->_ms ? $this->_ms->message_list() : [];
+    }
+
     /** @param callable(object,DocumentInfo,int,PaperStatus):(?bool) $cb
      * @return $this */
     function on_document_export($cb) {
@@ -151,9 +164,15 @@ class PaperExport {
             && $doc->filename) {
             $d->filename = $doc->filename;
         }
-        if ($this->include_document_content
-            && ($content = $doc->content()) !== false) {
-            $d->content_base64 = base64_encode($content);
+        if ($this->include_document_content) {
+            if (($content = $doc->content()) !== false) {
+                $d->content_base64 = base64_encode($content);
+            } else {
+                $mis = $doc->message_list() ? : [MessageItem::error("<0>Document unavailable")];
+                foreach ($mis as $mi) {
+                    $this->message_set()->append_item($mi->with_landmark($doc->export_filename()));
+                }
+            }
         }
         if ($doc->mimetype === "application/pdf") {
             $this->decorate_pdf_document_json($d, $doc);

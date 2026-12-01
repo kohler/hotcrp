@@ -105,6 +105,7 @@ batch/apitoken.php
 batch/assign.php
 batch/autoassign.php
 batch/backupdb.php
+batch/blockdoc.php
 batch/checkformat.php
 batch/checkinvariants.php
 batch/cli/cli_assign.php

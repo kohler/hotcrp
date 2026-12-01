@@ -666,6 +666,11 @@ class DocumentRequest extends MessageSet implements JsonSerializable {
                 $this->error_at("doc", "<0>Document not found");
             }
         }
+        if ($this->doc && $this->doc->is_blocked()) {
+            $this->error_at("doc", "<0>Document unavailable");
+            $this->_error_status = 403;
+            $this->doc = null;
+        }
         return $this->doc;
     }
 

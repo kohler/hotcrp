@@ -264,13 +264,16 @@ class DocumentInfoSet implements ArrayAccess, IteratorAggregate, Countable {
         }
         return $this->_tempdir;
     }
-    /** Fetch the content of any placeholder documents, which must be
-     * completed before their sizes and checksums are known.
+    /** Check that no documents are blocked, and fetch the content of any
+     * placeholder documents, which must be completed before their sizes and
+     * checksums are known.
      * @return bool */
-    private function _complete_placeholders() {
+    private function _prepare_documents() {
+        DocumentInfo::prefetch_dflags($this->docs);
         $ok = true;
         foreach ($this->docs as $doc) {
-            if ($doc->is_placeholder() && !$doc->ensure_content()) {
+            if (($doc->is_blocked() || $doc->is_placeholder())
+                && !$doc->ensure_content()) {
                 foreach ($doc->message_list() as $mi) {
                     $this->message_set()->append_item($mi->with_landmark($doc->export_filename()));
                 }
@@ -477,7 +480,7 @@ class DocumentInfoSet implements ArrayAccess, IteratorAggregate, Countable {
 
     /** @return ?DocumentInfo */
     function make_zip_document() {
-        if (!$this->_complete_placeholders()) {
+        if (!$this->_prepare_documents()) {
             return null;
         }
         if (($dstore_tmp = $this->conf->docstore_tempdir())) {
@@ -612,7 +615,7 @@ class DocumentInfoSet implements ArrayAccess, IteratorAggregate, Countable {
             return false;
         }
 
-        if (!$this->_complete_placeholders()) {
+        if (!$this->_prepare_documents()) {
             return false;
         }
         $dopt->set_mimetype(Mimetype::type_with_charset($this->_mimetype));

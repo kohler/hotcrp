@@ -2,23 +2,23 @@
     {
         "name": "test01",
         "members": [
-            "fresh_db", "Permission_Tester", "Tags_Tester", "Tracks_Tester",
-            "MeetingTracker_Tester",
-            "Banners_Tester", "Session_Tester", "UserSecurity_Tester"
+            "fresh_db",
+            "Permission_Tester", "Tags_Tester", "Tracks_Tester",
+            "MeetingTracker_Tester", "Banners_Tester", "Session_Tester",
+            "UserSecurity_Tester"
         ]
     },
     {
         "name": "test02",
         "members": [
             "Unit_Tester", "XtCheck_Tester", "Navigation_Tester",
-            "AuthorMatch_Tester", "Ht_Tester", "Fmt_Tester",
-            "Getopt_Tester", "CleanHTML_Tester", "MessageSet_Tester",
-            "Abbreviation_Tester", "Preferences_Tester",
-            "DocumentBasics_Tester", "FixCollaborators_Tester",
-            "Work_Tester",
-            "Mention_Tester", "Search_Tester", "Settings_Tester",
-            "UpdateSchema_Tester", "Batch_Tester", "Mimetype_Tester",
-            "PaperListView_Tester", "PaperTable_Tester"
+            "AuthorMatch_Tester", "Ht_Tester", "Fmt_Tester", "Getopt_Tester",
+            "CleanHTML_Tester", "MessageSet_Tester", "Abbreviation_Tester",
+            "Preferences_Tester", "DocumentBasics_Tester",
+            "FixCollaborators_Tester", "Work_Tester", "Mention_Tester",
+            "Search_Tester", "Settings_Tester", "UpdateSchema_Tester",
+            "Batch_Tester", "Mimetype_Tester", "PaperListView_Tester",
+            "PaperTable_Tester"
         ]
     },
     {
@@ -45,10 +45,11 @@
     {
         "name": "test06",
         "members": [
-            "fresh_db", "Reviews_Tester", "Comments_Tester",
-            "Mailer_Tester", "Events_Tester", "UsersPage_Tester",
-            "LogEntry_Tester", "DownloadLog_Tester", "Autoassign_Tester",
-            "AssignmentSet_Tester",
+            "fresh_db",
+            "Reviews_Tester", "Comments_Tester", "Mailer_Tester",
+            "Events_Tester", "UsersPage_Tester", "LogEntry_Tester",
+            "DownloadLog_Tester", "BlockedDocuments_Tester",
+            "Autoassign_Tester", "AssignmentSet_Tester",
             "fresh_db",
             "Formulas_Tester"
         ]
@@ -76,10 +77,10 @@
     {
         "name": "test09",
         "members": [
-            "PaperAPI_Tester", "ReviewAPI_Tester",
-            "FollowAPI_Tester", "Scope_Tester", "Authorize_Tester",
-            "APICounter_Tester", "UploadAPI_Tester", "UserAPI_Tester",
-            "SubmissionRound_Tester", "RequestReviewAPI_Tester"
+            "PaperAPI_Tester", "ReviewAPI_Tester", "FollowAPI_Tester",
+            "Scope_Tester", "Authorize_Tester", "APICounter_Tester",
+            "UploadAPI_Tester", "UserAPI_Tester", "SubmissionRound_Tester",
+            "RequestReviewAPI_Tester"
         ]
     },
     {
