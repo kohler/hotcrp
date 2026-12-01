@@ -578,7 +578,7 @@ class MailSender {
         // test whether this mail is paper-sensitive
         $mailer = new HotCRPMailer($this->user, $this->user, $rest);
         $prep = $mailer->prepare($template, $rest);
-        $paper_sensitive = preg_match('/(?:\{\{|%)[A-Z0-9]+[(}]/', $prep->subject . $prep->body);
+        $paper_sensitive = $prep->paper_specific();
 
         $q = $this->recip->query($paper_sensitive);
         if (!$q) {

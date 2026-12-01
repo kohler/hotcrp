@@ -19,11 +19,24 @@ class HotCRPMailPreparation extends MailPreparation {
     public $fake = false;
     /** @var array<int,true> */
     public $listed_reviews = [];
+    /** @var bool */
+    private $_paper_specific = false;
 
     /** @param Conf $conf
      * @param ?Contact $recipient */
     function __construct($conf, $recipient) {
         parent::__construct($conf, $recipient);
+    }
+    /** Return true if this mail’s template references a paper-specific
+     * keyword.
+     * @return bool */
+    function paper_specific() {
+        return $this->_paper_specific;
+    }
+    /** @return $this */
+    function mark_paper_specific() {
+        $this->_paper_specific = true;
+        return $this;
     }
     /** @param MailPreparation $p
      * @return bool */
@@ -437,6 +450,17 @@ class HotCRPMailer extends Mailer {
         return $isbool ? false : null;
     }
 
+    /** Keywords marked `"paper": true` expand only in mail about a paper. */
+    protected function check_keyword($uf, $name) {
+        if (!($uf->paper ?? false)) {
+            return true;
+        }
+        if ($this->preparation instanceof HotCRPMailPreparation) {
+            $this->preparation->mark_paper_specific();
+        }
+        return $this->kw_haspaper($uf, $name);
+    }
+
     function kw_haspaper($uf = null, $name = null) {
         if ($this->row && $this->row->paperId > 0) {
             if ($this->preparation
@@ -602,9 +626,20 @@ class HotCRPMailer extends Mailer {
         return (string) $value;
     }
 
-    function kw_is_paperfield($uf) {
-        $uf->option = $this->conf->options()->find($uf->match_data[1]);
-        return !!$uf->option && $uf->option->published(FieldRender::CFMAIL);
+    /** Expand a keyword naming a submission field. Other names yield a
+     * keyword that never expands and isn’t paper-specific.
+     * @param string $name
+     * @param list<string> $m
+     * @return object */
+    static function paperfield_keyword_factory($name, XtParams $xtp, $fxt, $m) {
+        $opt = $xtp->conf->options()->find($m[1]);
+        if (!$opt || !$opt->published(FieldRender::CFMAIL)) {
+            return (object) ["name" => $name, "expand_if" => false];
+        }
+        return (object) [
+            "name" => $name, "match_data" => $m, "option" => $opt,
+            "function" => "*kw_paperfield", "paper" => true
+        ];
     }
 
     function kw_paperfield($args, $isbool, $uf) {

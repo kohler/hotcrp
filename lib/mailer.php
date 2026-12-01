@@ -368,7 +368,8 @@ class Mailer {
         try {
             $mks = $this->conf->mail_keywords($name);
             foreach ($mks as $uf) {
-                $ok = $this->recipient || (isset($uf->global) && $uf->global);
+                $ok = $this->check_keyword($uf, $name)
+                    && ($this->recipient || ($uf->global ?? false));
 
                 $xchecks = $uf->expand_if ?? [];
                 foreach (is_array($xchecks) ? $xchecks : [$xchecks] as $xf) {
@@ -1053,6 +1054,15 @@ class Mailer {
     function warning($message, ...$args) {
         $mi = MessageItem::warning_at($this->field, $message, ...$args);
         return $this->preparation ? $this->preparation->append_item($mi) : $mi;
+    }
+
+    /** Called for each keyword definition considered during expansion.
+     * Return false if `$uf` cannot expand in this context.
+     * @param object $uf
+     * @param string $name
+     * @return bool */
+    protected function check_keyword($uf, $name) {
+        return true;
     }
 
     /** @param string $ref */
