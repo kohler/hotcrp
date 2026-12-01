@@ -145,6 +145,14 @@ class CleanHTML_Tester {
         xassert_eqq($chtml->clean('<b class="plx">Hi</b>'), null);
         // one bad class in a list rejects the whole thing
         xassert_eqq($chtml->clean('<b class="mt-1 need-format">Hi</b>'), null);
+
+        // local-time spans are allowed
+        $t = '<span class="need-usertime" data-ts="1700000000">Nov 14</span>';
+        xassert_eqq($chtml->clean($t), $t);
+        xassert_eqq($chtml->clean('<span class="need-usertime" data-ts="x">Hi</span>'), null);
+        xassert_eqq($chtml->clean('<span class="need-usertime" data-ts>Hi</span>'), null);
+        xassert_eqq($chtml->clean('<time data-ts="1700000000" data-ts-update="1">Hi</time>'), null);
+        xassert_eqq($chtml->clean('<b class="need-usertimex">Hi</b>'), null);
         // near misses are fine
         xassert_eqq($chtml->clean('<b class="needy pl-2 xui sx">Hi</b>'),
             '<b class="needy pl-2 xui sx">Hi</b>');

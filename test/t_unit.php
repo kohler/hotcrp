@@ -2958,6 +2958,25 @@ class Unit_Tester {
         xassert_eqq($r("a*#", "ax#y#"), 0);
     }
 
+    function test_star_text_pregexes_repeated_word() {
+        // a wildcard word can match after a failed attempt on an earlier word
+        $pregex = Text::star_text_pregexes("very *ly");
+        xassert($pregex->match("very quickly"));
+        xassert($pregex->match("very very quickly"));
+        xassert($pregex->match("a very very quickly moving thing"));
+        xassert(!$pregex->match("very very quick"));
+        $pregex = Text::star_text_pregexes("new *s");
+        xassert($pregex->match("New new results"));
+        $pregex = Text::star_text_pregexes("a a*b");
+        xassert($pregex->match("a a aXb"));
+        xassert(!$pregex->match("a a aXc"));
+        $pregex = Text::star_text_pregexes("é é*b");
+        xassert($pregex->match("é é éXb"));
+        $pregex = Text::star_text_pregexes("a*c a*b d");
+        xassert($pregex->match("abc abc aXb d"));
+        xassert(!$pregex->match("abc abc aXb e"));
+    }
+
     function test_star_text_pregexes() {
         $pregex = Text::star_text_pregexes("foo");
         xassert($pregex->match_da("foo", null));

@@ -50,6 +50,7 @@ class S3Transfer_Batch {
         Dbl::free($result);
 
         Docstore::$no_touch = true;
+        $ijo = $this->conf->sversion >= 335 ? ", infoJsonOverflow" : "";
         $failures = 0;
         foreach ($dids as $did) {
             if ($activedocs !== null && !isset($activedocs[$did])) {
@@ -57,7 +58,7 @@ class S3Transfer_Batch {
             }
 
             $result = $this->conf->qe_raw("select paperStorageId, paperId, timestamp, mimetype,
-                compression, sha1, documentType, filename, infoJson, paper
+                compression, sha1, documentType, filename, infoJson{$ijo}, paper
                 from PaperStorage where paperStorageId={$did}");
             $doc = DocumentInfo::fetch($result, $this->conf);
             Dbl::free($result);

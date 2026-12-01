@@ -538,7 +538,8 @@ class DocumentInfo implements JsonSerializable {
         if (isset($info["duration"])
             && (str_starts_with($this->mimetype, "video/")
                 || str_starts_with($this->mimetype, "audio/"))) {
-            $this->set_prop("npages", (int) ($info["duration"] * 10 + 0.5));
+            $duration = floor($info["duration"] * 10 + 0.5);
+            $this->set_prop("npages", (int) min($duration, 0x7FFFFFFF));
         } else if (isset($info["npages"])
                    && $this->mimetype === Mimetype::PDF_TYPE) {
             $this->set_prop("npages", $info["npages"]);

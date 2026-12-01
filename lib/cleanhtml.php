@@ -520,7 +520,8 @@ class CleanHTML {
             || $lattr === "ping"
             || $lattr === "formaction"
             || $lattr === "xlink:href"
-            || str_starts_with($lattr, "data-")) {
+            || (str_starts_with($lattr, "data-")
+                && ($lattr !== "data-ts" || !ctype_digit($value ?? "")))) {
             $this->lerror("<0>HTML attribute {$attr} not allowed", $attrpos, $endpos);
             return "";
         }
@@ -532,7 +533,8 @@ class CleanHTML {
                 if (str_starts_with($class, "ui")
                     || str_starts_with($class, "js-")
                     || str_starts_with($class, "s-")
-                    || str_starts_with($class, "need-")
+                    || (str_starts_with($class, "need-")
+                        && $class !== "need-usertime")
                     || (str_starts_with($class, "pl")
                         && !preg_match('/\Apl-\d\z/', $class))) {
                     $this->lerror("<0>HTML class {$class} not allowed", $attrpos, $endpos);

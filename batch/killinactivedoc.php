@@ -21,8 +21,9 @@ class KillInactiveDoc_Batch {
     /** @return int */
     function run() {
         $didmap = DocumentInfo::active_document_map($this->conf);
+        $ijo = $this->conf->sversion >= 335 ? ", infoJsonOverflow" : "";
         $result = $this->conf->qe_raw("select paperStorageId, paperId, timestamp, mimetype,
-                compression, sha1, documentType, filename, infoJson
+                compression, sha1, documentType, filename, infoJson{$ijo}
                 from PaperStorage where paperStorageId not in (" . join(",", array_keys($didmap)) . ")
                 and paper is not null and paperStorageId>1 order by timestamp");
         $killable = [];

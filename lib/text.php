@@ -590,13 +590,15 @@ class Text {
         $letnum_first = preg_match('/\A(?:\pL|\pN)/u', $words[0]);
         $letnum_last = preg_match('/(?:\pL|\pN)\z/u', $words[$nwords - 1]);
 
+        // Only the first word can start in the middle of a long text word, so
+        // only its wildcards `(*SKIP)`. A later word starts once per text word.
         $utf8s = [];
         foreach ($words as $i => $word) {
             if (strpos($word, "*") !== false) {
                 $tail = $i + 1 < $nwords
                     ? '(?=\s|\pZ)'
                     : ($letnum_last ? self::UTF8_FINAL_NONLETTERDIGIT : "");
-                $r = self::one_wildcard_regex($word, '(?<=\A|\s|\pZ)', '\s\pZ', $tail, false, true);
+                $r = self::one_wildcard_regex($word, '(?<=\A|\s|\pZ)', '\s\pZ', $tail, false, $i === 0);
             } else {
                 $r = preg_quote($word);
             }
@@ -613,7 +615,7 @@ class Text {
                     $tail = $i + 1 < $nwords
                         ? '(?=\s)'
                         : ($letnum_last ? '(?![0-9A-Za-z])' : "");
-                    $r = self::one_wildcard_regex($word, '(?<=\A|\s)', '\s', $tail, false, true);
+                    $r = self::one_wildcard_regex($word, '(?<=\A|\s)', '\s', $tail, false, $i === 0);
                 } else {
                     $r = preg_quote($word);
                 }

@@ -12880,7 +12880,7 @@ function analyze_class(k) {
         if (/^(?:serif|sans-serif|monospace|cursive|fantasy|system-ui|ui-(?:serif|sans-serif|monospace|rounded)|math|emoji|fangsong)$/.test(m[1])) {
             family = m[1];
         } else {
-            family = `"${k.substring(9).replace("_", " ")}"`;
+            family = `"${k.substring(9).replaceAll("_", " ")}"`;
         }
         ensure_stylesheet().insertRule(`.${sel}.taghh, .${sel} .taghl { font-family: ${family}; }`, 0);
         return set();

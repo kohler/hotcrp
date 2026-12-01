@@ -207,7 +207,7 @@ class CreateDB_Batch {
             return null;
         } else if ($s[0] === "\"") {
             return stripcslashes(substr($s, 1, -1));
-        } else if ($s[0] === "\'") {
+        } else if ($s[0] === "'") {
             return preg_replace('/\\\\([\\\\\'])/', '$1', substr($s, 1, -1));
         } else if (strpos($s, ".") === false && strpos($s, "E") === false && strpos($s, "e") === false) {
             return intval($s, 0);

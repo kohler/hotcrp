@@ -1323,8 +1323,7 @@ class ReviewInfo implements JsonSerializable {
         }
         if (($token = $viewer->active_review_token_for($this->prow))
             && ($trrow = $this->prow->review_by_token($token))
-            && ($tuser = $trrow->reviewer())
-            && !$tuser->is_disabled()) {
+            && ($tuser = $trrow->reviewer())) {
             return $tuser;
         }
         return $viewer->reviewer_capability_user($this->paperId);
