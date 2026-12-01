@@ -66,7 +66,7 @@ class ReviewMeta_API {
         if ($rrow instanceof JsonResult) {
             return $rrow;
         }
-        $editable = $user->can_rate_review($prow, $rrow);
+        $rater = $rrow->rater($user);
         if (!$qreq->is_getlike()) {
             if ($qreq->user_rating === "clearall") {
                 if (!$user->is_admin($prow)) {
@@ -74,7 +74,7 @@ class ReviewMeta_API {
                 }
                 $rating = -1;
             } else {
-                if (!$editable) {
+                if (!$rater) {
                     return JsonResult::make_permission_error();
                 }
                 $rating = ReviewInfo::parse_rating($qreq->user_rating);
@@ -85,9 +85,9 @@ class ReviewMeta_API {
             if ($rating < 0) {
                 $user->conf->qe("delete from ReviewRating where paperId=? and reviewId=?", $prow->paperId, $rrow->reviewId);
             } else if ($rating === 0) {
-                $user->conf->qe("delete from ReviewRating where paperId=? and reviewId=? and contactId=?", $prow->paperId, $rrow->reviewId, $user->contactId);
+                $user->conf->qe("delete from ReviewRating where paperId=? and reviewId=? and contactId=?", $prow->paperId, $rrow->reviewId, $rater->contactId);
             } else {
-                $user->conf->qe("insert into ReviewRating set paperId=?, reviewId=?, contactId=?, rating=? on duplicate key update rating=?", $prow->paperId, $rrow->reviewId, $user->contactId, $rating, $rating);
+                $user->conf->qe("insert into ReviewRating set paperId=?, reviewId=?, contactId=?, rating=? on duplicate key update rating=?", $prow->paperId, $rrow->reviewId, $rater->contactId, $rating, $rating);
             }
             $rrow = $prow->fresh_review_by_id($rrow->reviewId);
         }
@@ -95,8 +95,8 @@ class ReviewMeta_API {
         if ($user->can_view_review_ratings($prow, $rrow)) {
             $jr->content["ratings"] = ReviewInfo::unparse_rating_json(...$rrow->ratings());
         }
-        if ($editable) {
-            $jr->content["user_rating"] = ReviewInfo::unparse_rating_json($rrow->rating_by_rater($user));
+        if ($rater) {
+            $jr->content["user_rating"] = ReviewInfo::unparse_rating_json($rrow->rating_by_rater($rater));
         }
         return $jr;
     }

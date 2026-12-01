@@ -1148,6 +1148,148 @@ But, in a larger sense, we can not dedicate -- we can not consecrate -- we can n
         Contact::update_rights();
     }
 
+    function test_review_rating_via_link() {
+        // Ratings made through a review-accept link, without signing in,
+        // belong to the link's reviewer: two link holders must not share
+        // (and overwrite) one rating.
+        $conf = $this->conf;
+        $rev_open = $conf->setting("rev_open");
+        $rev_ratings = $conf->setting("rev_ratings");
+        $conf->save_refresh_setting("rev_open", 1);
+        $conf->save_refresh_setting("rev_ratings", 1);
+        Contact::update_rights();
+        ++MailChecker::$disabled;
+        $rreq = ["ovemer" => 2, "revexp" => 1, "ready" => true];
+
+        // paper 17 has a submitted PC review
+        $rrow17m = save_review(17, $this->u_mgbaker, $rreq, null, ["quiet" => true]);
+        xassert($rrow17m && $rrow17m->reviewStatus >= ReviewInfo::RS_COMPLETED);
+        $rid = $rrow17m->reviewId;
+
+        // two external reviewers submit reviews through their emailed links
+        $ext = $capu = [];
+        foreach (["ratelink1@_.com", "ratelink2@_.com"] as $i => $email) {
+            $ext[$i] = Contact::make_keyed($conf, ["email" => $email])->store();
+            xassert(!!$ext[$i]);
+            $this->u_chair->assign_review(17, $ext[$i], REVIEW_EXTERNAL);
+            $prow = $conf->checked_paper_by_id(17);
+            $rrow = $prow->checked_review_by_user($ext[$i]);
+            $tok = ReviewAccept_Capability::make($rrow, true);
+            $capu[$i] = Contact::make($conf);
+            $capu[$i]->apply_capability_text($tok->salt);
+            xassert_eqq($capu[$i]->contactId, 0);
+            $rrow = save_review($prow, $capu[$i], $rreq, $rrow, ["quiet" => true]);
+            xassert($rrow->reviewStatus >= ReviewInfo::RS_COMPLETED);
+        }
+
+        // the first link holder rates the PC review
+        $j = call_api("=reviewrating", $capu[0], ["p" => 17, "r" => $rid, "user_rating" => "good"]);
+        xassert($j->ok);
+        xassert_eqq($j->user_rating, "good");
+
+        // the second sees no rating of their own, and rating adds a rating
+        $j = call_api("reviewrating", $capu[1], ["p" => 17, "r" => $rid]);
+        xassert($j->ok);
+        xassert_eqq($j->user_rating, "none");
+        $j = call_api("=reviewrating", $capu[1], ["p" => 17, "r" => $rid, "user_rating" => "wrong"]);
+        xassert($j->ok);
+        xassert_eqq($j->user_rating, "wrong");
+        xassert_eqq($j->ratings, ["good", "wrong"]);
+
+        // the first link holder's rating survives, and is the reviewer's
+        $j = call_api("reviewrating", $capu[0], ["p" => 17, "r" => $rid]);
+        xassert_eqq($j->user_rating, "good");
+        $j = call_api("review", $capu[0], ["p" => 17, "r" => $rid]);
+        xassert_eqq($j->review->user_rating, "good");
+        $j = call_api("reviewrating", $ext[1], ["p" => 17, "r" => $rid]);
+        xassert_eqq($j->user_rating, "wrong");
+        $ratings = function () use ($conf, $rid) {
+            $r = $conf->checked_paper_by_id(17)->fresh_review_by_id($rid)->ratings();
+            ksort($r);
+            return $r;
+        };
+        xassert_eqq($ratings(), [$ext[0]->contactId => 1, $ext[1]->contactId => 64]);
+
+        // another account presenting the second link changes the second
+        // reviewer's rating rather than adding its own
+        $other = Contact::make_keyed($conf, ["email" => "ratelink4@_.com"])->store();
+        xassert(!!$other);
+        $j = call_api("reviewrating", $other, ["p" => 17, "r" => $rid]);
+        xassert(!$j->ok);
+        $other->apply_capability_text($tok->salt);
+        xassert_eqq($other->reviewer_capability(17), $ext[1]->contactId);
+        $j = call_api("reviewrating", $other, ["p" => 17, "r" => $rid]);
+        xassert($j->ok);
+        xassert_eqq($j->user_rating, "wrong");
+        $j = call_api("=reviewrating", $other, ["p" => 17, "r" => $rid, "user_rating" => "vague"]);
+        xassert($j->ok);
+        xassert_eqq($j->user_rating, "vague");
+        xassert_eqq($ratings(), [$ext[0]->contactId => 1, $ext[1]->contactId => 8]);
+        $other->clear_capabilities();
+
+        // ...but a PC member presenting the link rates as themselves
+        $pc = $conf->fresh_user_by_email("floyd@ee.lbl.gov");
+        $pc->apply_capability_text($tok->salt);
+        $j = call_api("=reviewrating", $pc, ["p" => 17, "r" => $rid, "user_rating" => "short"]);
+        xassert($j->ok);
+        xassert_eqq($j->user_rating, "short");
+        xassert_eqq($ratings(), [$pc->contactId => 4, $ext[0]->contactId => 1, $ext[1]->contactId => 8]);
+
+        // clean up
+        --MailChecker::$disabled;
+        $conf->qe("delete from ReviewRating where paperId=17");
+        foreach ($ext as $u) {
+            $prow->fresh_review_by_user($u)->delete($this->u_chair, ["no_rights" => true]);
+            xassert(!$prow->fresh_review_by_user($u));
+        }
+        $conf->save_refresh_setting("rev_open", $rev_open);
+        $conf->save_refresh_setting("rev_ratings", $rev_ratings);
+        Contact::update_rights();
+    }
+
+    function test_review_rating_via_token() {
+        $conf = $this->conf;
+        $rev_open = $conf->setting("rev_open");
+        $rev_ratings = $conf->setting("rev_ratings");
+        $conf->save_refresh_setting("rev_open", 1);
+        $conf->save_refresh_setting("rev_ratings", 1);
+        Contact::update_rights();
+        ++MailChecker::$disabled;
+        $rreq = ["ovemer" => 2, "revexp" => 1, "ready" => true];
+
+        $rrowm = save_review(17, $this->u_mgbaker, $rreq, null, ["quiet" => true]);
+        $ext = Contact::make_keyed($conf, ["email" => "ratetoken1@_.com"])->store();
+        xassert(!!$ext);
+        $this->u_chair->assign_review(17, $ext, REVIEW_EXTERNAL, ["token" => true]);
+        $token = $conf->checked_paper_by_id(17)->checked_review_by_user($ext)->reviewToken;
+        xassert($token > 0);
+
+        // a user without an account here submits the review using its token
+        $u = Contact::make_keyed($conf, ["email" => "ratetoken2@_.com"]);
+        xassert_eqq($u->contactId, 0);
+        $u->change_review_token($token, true);
+        $prow = $conf->paper_by_id(17, $u);
+        $rrow = save_review($prow, $u, $rreq, $prow->review_by_token($token), ["quiet" => true]);
+        xassert($rrow->reviewStatus >= ReviewInfo::RS_COMPLETED);
+
+        // their rating of another review belongs to the token's reviewer
+        $j = call_api("=reviewrating", $u, ["p" => 17, "r" => $rrowm->reviewId, "user_rating" => "good"]);
+        xassert($j->ok);
+        xassert_eqq($j->user_rating ?? null, "good");
+        $j = call_api("reviewrating", $ext, ["p" => 17, "r" => $rrowm->reviewId]);
+        xassert_eqq($j->user_rating ?? null, "good");
+        xassert_eqq($conf->checked_paper_by_id(17)->fresh_review_by_id($rrowm->reviewId)->ratings(),
+                    [$ext->contactId => 1]);
+
+        // clean up
+        --MailChecker::$disabled;
+        $conf->qe("delete from ReviewRating where paperId=17");
+        $conf->checked_paper_by_id(17)->fresh_review_by_user($ext)->delete($this->u_chair, ["no_rights" => true]);
+        $conf->save_refresh_setting("rev_open", $rev_open);
+        $conf->save_refresh_setting("rev_ratings", $rev_ratings);
+        Contact::update_rights();
+    }
+
     function test_reassign_preserves_review_history() {
         $conf = $this->conf;
         $conf->save_refresh_setting("rev_open", 1);

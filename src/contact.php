@@ -5930,13 +5930,6 @@ final class Contact extends ContactPermissions implements JsonSerializable {
             && $this->scope_allows_some(TS::S_REV_READ);
     }
 
-    /** @param ?ReviewInfo $rrow
-     * @return bool */
-    function can_rate_review(PaperInfo $prow, $rrow) {
-        return $this->can_view_review_ratings($prow, $rrow, true)
-            && !$this->is_my_review($rrow);
-    }
-
 
     /** @param ?CommentInfo $crow
      * @return bool */

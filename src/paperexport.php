@@ -430,8 +430,8 @@ class PaperExport {
             $rj["ratings"] = ReviewInfo::unparse_rating_json(...$rrow->ratings());
         }
         if ($this->include_permissions
-            && $this->viewer->can_rate_review($prow, $rrow)) {
-            $rj["user_rating"] = ReviewInfo::unparse_rating_json($rrow->rating_by_rater($this->viewer));
+            && ($rater = $rrow->rater($this->viewer))) {
+            $rj["user_rating"] = ReviewInfo::unparse_rating_json($rrow->rating_by_rater($rater));
         }
     }
 

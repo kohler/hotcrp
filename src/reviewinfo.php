@@ -1307,6 +1307,29 @@ class ReviewInfo implements JsonSerializable {
         return $ratings;
     }
 
+    /** Return the user who should be recorded as the rater of this review.
+     * `$viewer` is the attempting user; returns null if `$viewer` may not rate.
+     * Usually returns `$viewer`, but may return a token or capability user.
+     * @return ?Contact */
+    function rater(Contact $viewer) {
+        if (!$viewer->can_view_review_ratings($this->prow, $this, true)
+            || $viewer->is_my_review($this)) {
+            return null;
+        }
+        if ($viewer->contactId > 0
+            && ($viewer->act_pc($this->prow)
+                || $this->prow->review_by_user($viewer))) {
+            return $viewer;
+        }
+        if (($token = $viewer->active_review_token_for($this->prow))
+            && ($trrow = $this->prow->review_by_token($token))
+            && ($tuser = $trrow->reviewer())
+            && !$tuser->is_disabled()) {
+            return $tuser;
+        }
+        return $viewer->reviewer_capability_user($this->paperId);
+    }
+
     /** @param int|Contact $user
      * @return ?int */
     function rating_by_rater($user) {
