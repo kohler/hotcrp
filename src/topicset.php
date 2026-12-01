@@ -69,6 +69,8 @@ class TopicSet implements ArrayAccess, IteratorAggregate, Countable {
     private $_topic_abbrev_matcher;
     /** @var ?list<string> */
     private $_auto_add;
+    /** @var bool */
+    private $_find_exact_ambiguous = false;
 
 
     function __construct(Conf $conf) {
@@ -245,7 +247,7 @@ class TopicSet implements ArrayAccess, IteratorAggregate, Countable {
     /** @param array<int,mixed> &$by_id */
     function ksort(&$by_id) {
         uksort($by_id, function ($a, $b) {
-            return $this->_order[$a] - $this->_order[$b];
+            return ($this->_order[$a] ?? PHP_INT_MAX) <=> ($this->_order[$b] ?? PHP_INT_MAX);
         });
     }
 
@@ -324,18 +326,22 @@ class TopicSet implements ArrayAccess, IteratorAggregate, Countable {
                 $lctids[] = $tid;
             }
         }
-        return count($lctids) === 1 ? $lctids[0] : null;
+        if (count($lctids) === 1) {
+            return $lctids[0];
+        }
+        $this->_find_exact_ambiguous = count($lctids) > 1;
+        return null;
+    }
+
+    /** @return bool */
+    function find_exact_ambiguous() {
+        return $this->_find_exact_ambiguous;
     }
 
 
     /** @return bool */
     function auto_add() {
         return $this->_auto_add !== null;
-    }
-
-    /** @return list<string> */
-    function auto_add_list() {
-        return $this->_auto_add ?? [];
     }
 
     /** @param bool $x
@@ -349,31 +355,34 @@ class TopicSet implements ArrayAccess, IteratorAggregate, Countable {
 
     /** @param string $t */
     function mark_auto_add($t) {
-        if ($this->_auto_add === null) {
-            return;
-        }
-        $found = false;
-        foreach ($this->_auto_add as $aat) {
-            if (strcasecmp($aat, $t) === 0) {
-                $found = true;
-                break;
-            }
-        }
-        if (!$found) {
-            $this->_auto_add[] = $t;
+        if ($this->_auto_add !== null) {
+            $this->_auto_add[] = simplify_whitespace($t);
         }
     }
 
     function commit_auto_add() {
-        if (!empty($this->_auto_add) && $this->conf->topic_set() === $this) {
-            $qv = [];
-            foreach ($this->_auto_add as $t) {
-                $qv[] = [$t];
-            }
-            $this->conf->qe("insert into TopicArea (topicName) values ?v", $qv);
-            $this->reset();
-            $this->load_main();
+        if (empty($this->_auto_add) || $this->conf->topic_set() !== $this) {
+            return;
         }
+        // Lock and reload so that concurrent requests do not add matching
+        // topics; skip names that match existing or ambiguous topics
+        $names = $this->_auto_add;
+        $locked = $this->conf->ql_ok("lock tables TopicArea write");
+        $this->reset();
+        $this->load_main();
+        foreach ($names as $t) {
+            if ($this->find_exact($t) === null
+                && !$this->find_exact_ambiguous()) {
+                $result = $this->conf->qe("insert into TopicArea set topicName=?", $t);
+                if ($result->insert_id) {
+                    $this->__add($result->insert_id, $t);
+                }
+            }
+        }
+        if ($locked) {
+            $this->conf->ql("unlock tables");
+        }
+        $this->sort_by_name();
     }
 
 

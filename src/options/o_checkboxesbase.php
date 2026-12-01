@@ -106,18 +106,17 @@ abstract class CheckboxesBase_PaperOption extends PaperOption {
         foreach ($this->topic_set() as $tid => $tname) {
             $v = $qreq["{$this->formid}:{$tid}"] ?? "";
             if ($v !== "" && $v !== "0") {
-                $vs[] = $tid;
+                $vs[$tid] = null;
             }
         }
         $v = $qreq[$this->formid] ?? "";
         if ($v !== "" && $v !== "0" && ctype_digit($v)) {
             $tid = intval($v);
-            if ($this->topic_set()->name($tid) !== null
-                && !in_array($tid, $vs, true)) {
-                $vs[] = $tid;
+            if ($this->topic_set()->name($tid) !== null) {
+                $vs[$tid] = null;
             }
         }
-        return PaperValue::make_multi($prow, $this, $vs, array_fill(0, count($vs), null));
+        return PaperValue::make_multi($prow, $this, array_keys($vs), array_values($vs));
     }
 
     function parse_json_user(PaperInfo $prow, $j, Contact $user) {
@@ -143,7 +142,7 @@ abstract class CheckboxesBase_PaperOption extends PaperOption {
         foreach ($j as $tk) {
             if (is_int($tk)) {
                 if (isset($topicset[$tk])) {
-                    $vs[] = $tk;
+                    $vs[$tk] = null;
                 } else {
                     $badvs[] = $tk;
                 }
@@ -152,8 +151,9 @@ abstract class CheckboxesBase_PaperOption extends PaperOption {
             } else if (($tk = trim($tk)) !== "") {
                 $tid = $topicset->find_exact($tk);
                 if ($tid !== null) {
-                    $vs[] = $tid;
-                } else if (empty($tids) && $topicset->auto_add()) {
+                    $vs[$tid] = null;
+                } else if ($topicset->auto_add()
+                           && !$topicset->find_exact_ambiguous()) {
                     $newvs[] = $tk;
                     $topicset->mark_auto_add($tk);
                 } else {
@@ -162,7 +162,7 @@ abstract class CheckboxesBase_PaperOption extends PaperOption {
             }
         }
 
-        $ov = PaperValue::make_multi($prow, $this, $vs, array_fill(0, count($vs), null));
+        $ov = PaperValue::make_multi($prow, $this, array_keys($vs), array_values($vs));
         if (!empty($badvs)) {
             $ov->set_anno("bad_values", $badvs);
         }

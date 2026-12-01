@@ -1664,6 +1664,16 @@ Phil Porras.");
         $nprow1->invalidate_topics();
         xassert_eqq($nprow1->topic_list(), [2, 4]);
 
+        // repeated topics are saved once
+        $ps->save_paper_json((object) [
+            "id" => $this->pid2,
+            "topics" => [1, 4, 1, "Cloud computing", "cloud computing"]
+        ]);
+        xassert(!$ps->has_problem());
+        xassert_array_eqq($ps->change_list(), ["topics"]);
+        $nprow1->invalidate_topics();
+        xassert_eqq($nprow1->topic_list(), [1, 4]);
+
         // extended topic saves
         $ps->save_paper_json((object) [
             "id" => $this->pid2,
@@ -1689,7 +1699,7 @@ Phil Porras.");
         $ps = new PaperStatus($this->u_estrin);
         $ps->save_paper_json((object) [
             "id" => $this->pid2,
-            "topics" => ["fartchitecture", "architecture"]
+            "topics" => ["fartchitecture", "architecture", "fartchitecture"]
         ]);
         xassert(!$ps->has_problem());
         xassert_array_eqq($ps->change_list(), ["topics"]);
@@ -1714,6 +1724,48 @@ Phil Porras.");
         xassert_eqq(preg_replace('/<[^>]*>/', "|", $fr->value), "|||Architecture||||Cloud computing||||Security|||");
         xassert_eqq($topt->value_export_json($ov, new PaperExport($this->u_estrin)),
                     ["Architecture", "Cloud computing", "Security"]);
+    }
+
+    function test_auto_add_topics_existing() {
+        $prow = $this->u_estrin->checked_paper_by_id($this->pid2);
+        $old_topics = $prow->topic_list();
+        $old_tids = Dbl::fetch_first_columns($this->conf->dblink, "select topicId from TopicArea");
+        $topicnames = function () use ($old_tids) {
+            $names = Dbl::fetch_first_columns($this->conf->dblink, "select topicName from TopicArea where topicId?A", $old_tids);
+            sort($names, SORT_STRING | SORT_FLAG_CASE);
+            return $names;
+        };
+
+        // a topic added by a concurrent request is not added again
+        $ts = $this->conf->topic_set();
+        $ts->set_auto_add(true);
+        $ts->mark_auto_add("Concurrent Topic");
+        $ts->mark_auto_add("Whitespace  Topic");
+        $ts->mark_auto_add("whitespace topic");
+        $this->conf->qe("insert into TopicArea (topicName) values ('concurrent topic')");
+        $ts->commit_auto_add();
+        xassert_eqq($topicnames(), ["concurrent topic", "Whitespace Topic"]);
+        xassert_eqq($ts->find_exact("Concurrent Topic"), $ts->find_exact("concurrent topic"));
+
+        // ambiguous names are not added
+        $this->conf->qe("insert into TopicArea (topicName) values ('Ambiguous Topic'), ('ambiguous topic')");
+        $this->conf->invalidate_caches("options");
+        $this->conf->topic_set()->set_auto_add(true);
+        $this->conf->options()->refresh_topics();
+        $ps = new PaperStatus($this->u_estrin);
+        $ps->save_paper_json((object) [
+            "id" => $this->pid2, "topics" => ["AMBIGUOUS TOPIC", "Concurrent topic"]
+        ]);
+        xassert_eqq($ps->feedback_text_at("topics"), "Topic ‘AMBIGUOUS TOPIC’ not found\n");
+        xassert_eqq($topicnames(), ["Ambiguous Topic", "ambiguous topic", "concurrent topic", "Whitespace Topic"]);
+        $prow = $this->u_estrin->checked_paper_by_id($this->pid2);
+        xassert_eqq($prow->topic_list(), [$this->conf->topic_set()->find_exact("concurrent topic")]);
+
+        // restore
+        $ps = new PaperStatus($this->u_estrin);
+        $ps->save_paper_json((object) ["id" => $this->pid2, "topics" => $old_topics]);
+        $this->conf->qe("delete from TopicArea where topicId?A", $old_tids);
+        $this->conf->invalidate_caches("options");
     }
 
     /** @param PaperInfo $prow
@@ -3803,6 +3855,40 @@ Phil Porras.");
         xassert_in_eqq("tags", $ps->change_list());
         $this->u_chair->set_overrides($old_overrides);
         $ps->abort_save();
+    }
+
+    function test_save_repeated_checkbox_value() {
+        $sv = SettingValues::make_request($this->u_chair, [
+            "has_sf" => 1, "sf/1/name" => "Boxes", "sf/1/id" => "new",
+            "sf/1/order" => 100, "sf/1/type" => "checkboxes",
+            "sf/1/values_text" => "alpha\nbeta\n"
+        ]);
+        xassert($sv->execute());
+        $opt = $this->conf->options()->find("Boxes");
+        xassert(!!$opt);
+
+        // a repeated value is stored once
+        $ps = new PaperStatus($this->u_estrin);
+        xassert($ps->save_paper_json((object) [
+            "pid" => 1, "Boxes" => ["alpha", "alpha", "beta", "alpha"]
+        ]));
+        xassert(!$ps->has_problem());
+        xassert_array_eqq($ps->change_list(), ["Boxes"]);
+        $ov = $this->conf->checked_paper_by_id(1)->option($opt);
+        xassert_eqq($ov->value_list(), [1, 2]);
+
+        $ps = new PaperStatus($this->u_estrin);
+        xassert($ps->save_paper_json((object) [
+            "pid" => 1, "Boxes" => [2, 2]
+        ]));
+        xassert(!$ps->has_problem());
+        $ov = $this->conf->checked_paper_by_id(1)->option($opt);
+        xassert_eqq($ov->value_list(), [2]);
+
+        $sv = SettingValues::make_request($this->u_chair, [
+            "has_sf" => 1, "sf/1/id" => $opt->id, "sf/1/delete" => 1
+        ]);
+        xassert($sv->execute());
     }
 
     function test_invariants_last() {

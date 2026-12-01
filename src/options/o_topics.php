@@ -31,16 +31,16 @@ class Topics_PaperOption extends CheckboxesBase_PaperOption {
 
     private function _store_new_values(PaperValue $ov, PaperStatus $ps) {
         $this->topic_set()->commit_auto_add();
-        $vs = $ov->value_list();
+        $vs = array_fill_keys($ov->value_list(), null);
         $newvs = $ov->anno("new_values");
         '@phan-var list<string> $newvs';
         foreach ($newvs as $tk) {
             if (($tid = $this->topic_set()->find_exact($tk)) !== null) {
-                $vs[] = $tid;
+                $vs[$tid] = null;
             }
         }
-        $this->topic_set()->sort($vs); // to reduce unnecessary diffs
-        $ov->set_value_data($vs, array_fill(0, count($vs), null));
+        $this->topic_set()->ksort($vs); // to reduce unnecessary diffs
+        $ov->set_value_data(array_keys($vs), array_values($vs));
         $ov->set_anno("new_values", null);
     }
 
