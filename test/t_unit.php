@@ -1444,18 +1444,18 @@ class Unit_Tester {
         $noacct = clone $cp;
         $noacct->name = $noacct->user = "hotcrp_testdb_nonexistent";
         xassert_eqq(@$noacct->connect(), null);
-        xassert_eqq($noacct->connect_errno, 1045);
+        xassert_in_eqq($noacct->connect_errno, [1045, 1698]);
         xassert($noacct->per_database_user());
         // a broken shared account
         $sharedacct = clone $cp;
         $sharedacct->user = "hotcrp_nonexistent_user";
         xassert_eqq(@$sharedacct->connect(), null);
-        xassert_eqq($sharedacct->connect_errno, 1045);
+        xassert_in_eqq($sharedacct->connect_errno, [1045, 1698]);
         xassert(!$sharedacct->per_database_user());
         xassert(!$down->missing());
 
-        // 1045 (bad account) means a missing database only for per-database
-        // users; a broken shared account is a server problem
+        // 1045/1698 (bad account) means a missing database only for
+        // per-database users; a broken shared account is a server problem
         $pcp = function ($opt) {
             return Dbl::parse_connection_params($opt);
         };
@@ -1473,9 +1473,11 @@ class Unit_Tester {
             xassert($per->missing());
             xassert($shared->missing());
         }
-        $per->connect_errno = $shared->connect_errno = 1045;
-        xassert($per->missing());
-        xassert(!$shared->missing());
+        foreach ([1045, 1698] as $errno) {
+            $per->connect_errno = $shared->connect_errno = $errno;
+            xassert($per->missing());
+            xassert(!$shared->missing());
+        }
         $per->connect_errno = 2002;
         xassert(!$per->missing());
         xassert($per->transient());

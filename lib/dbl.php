@@ -168,11 +168,15 @@ class Dbl_ConnectionParams {
      * @return bool */
     function missing() {
         // 1044 access denied to database, 1049 unknown database;
-        // 1045 access denied for user, which means a missing database only if
-        // the user is per-database (otherwise the shared account is broken)
+        // 1045/1698 access denied for user, which means a missing database
+        // only if the user is per-database (otherwise the shared account is
+        // broken). MariaDB reports a nonexistent user using the
+        // authentication plugin of an arbitrary existing account, so either
+        // code can appear.
         return $this->connect_errno === 1044
             || $this->connect_errno === 1049
-            || ($this->connect_errno === 1045 && $this->per_database_user());
+            || (($this->connect_errno === 1045 || $this->connect_errno === 1698)
+                && $this->per_database_user());
     }
 
     /** Return true if the user is specific to this database: it is named
