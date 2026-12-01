@@ -3423,6 +3423,11 @@ set ordinal=(t.maxOrdinal+1) where commentId={$row[1]}");
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4")) {
             $conf->update_schema_version(336);
         }
+        if ($conf->sversion === 336
+            && $conf->ql_ok("alter table PaperStorage add `dflags` int NOT NULL DEFAULT 0")
+            && $conf->ql_ok("update PaperStorage set dflags=if(compression=1,1,0)")) {
+            $conf->update_schema_version(337);
+        }
 
         $conf->ql_ok("delete from Settings where name='__schema_lock'");
         Conf::$main = $old_conf_g;

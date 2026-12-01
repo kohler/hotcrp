@@ -194,7 +194,7 @@ final class PaperValue implements JsonSerializable {
             && $this->_docset !== null
             && ($this->option->id === DTYPE_SUBMISSION || $this->option->id === DTYPE_FINAL)
             && ($doc = $this->_docset->document_by_index(0))
-            && $doc->compression === -1) {
+            && $doc->is_stub()) {
             $this->_docset = null;
         }
         // create document set if doesn't exist

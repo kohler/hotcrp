@@ -405,7 +405,7 @@ class Conf {
 
     function load_settings() {
         $this->__load_settings();
-        if ($this->sversion < 336) {
+        if ($this->sversion < 337) {
             $old_nerrors = Dbl::$nerrors;
             while ((new UpdateSchema($this))->run()) {
                 usleep(50000);
@@ -4583,7 +4583,9 @@ class Conf {
         return "paperId, paperStorageId, timestamp"
             . ($this->sversion >= 316 ? ", timeReferenced" : "")
             . ($this->sversion >= 335 ? ", timeChecked" : "")
-            . ", mimetype, compression, sha1, crc32, documentType, filename, infoJson"
+            . ", mimetype, compression"
+            . ($this->sversion >= 337 ? ", dflags" : "")
+            . ", sha1, crc32, documentType, filename, infoJson"
             . ($this->sversion >= 335 ? ", infoJsonOverflow" : "")
             . ", size, filterType, originalStorageId, inactive, npages, width, height";
     }

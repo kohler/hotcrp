@@ -511,6 +511,7 @@ CREATE TABLE `PaperStorage` (
   `mimetype` varbinary(80) NOT NULL DEFAULT '',
   `paper` longblob DEFAULT NULL,
   `compression` tinyint NOT NULL DEFAULT 0,
+  `dflags` int NOT NULL DEFAULT 0,
   `sha1` varbinary(64) NOT NULL DEFAULT '',
   `crc32` binary(4) DEFAULT NULL,
   `documentType` int NOT NULL DEFAULT 0,
@@ -701,7 +702,7 @@ CREATE TABLE `WorkItem` (
 -- Initial settings
 -- (each setting must be on its own line for createdb.php/createdb.sh)
 insert into Settings (name, value, data) values
-  ('allowPaperOption', 336, null),   -- schema version
+  ('allowPaperOption', 337, null),   -- schema version
   ('setupPhase', 1, null),           -- initial user is chair
   ('no_papersub', 1, null),          -- no submissions yet
   ('sub_pcconf', 1, null),           -- collect PC conflicts, not collaborators

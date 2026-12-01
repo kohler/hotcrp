@@ -489,7 +489,8 @@ class DocumentRequest extends MessageSet implements JsonSerializable {
                 $active_docids[] = $doc->paperStorageId;
             }
             $ijo = $this->conf->sversion >= 335 ? ", infoJsonOverflow" : "";
-            $result = $this->conf->qe("select paperId, paperStorageId, timestamp, timeReferenced, mimetype, sha1, filename, infoJson{$ijo}, size from PaperStorage where paperId=? and documentType=? and filterType is null and paperStorageId?A",
+            $dfo = $this->conf->sversion >= 337 ? ", dflags" : "";
+            $result = $this->conf->qe("select paperId, paperStorageId, timestamp, timeReferenced, mimetype{$dfo}, sha1, filename, infoJson{$ijo}, size from PaperStorage where paperId=? and documentType=? and filterType is null and paperStorageId?A",
                 $this->prow->paperId, $this->dtype, $active_docids);
             $inactive_docs = [];
             while (($doc = DocumentInfo::fetch($result, $this->conf, $this->prow))) {
