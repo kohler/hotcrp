@@ -240,7 +240,14 @@ remote_host_message () {
     echo "* name or IP address (or \`%\` for any host)."
 }
 
-if $batch && $remote_host && test -z "$granthosts"; then
+# An existing database user keeps its current hosts, so only a new user
+# needs `--grant-host` to be reachable over the network
+local_dbuser=false
+if test -z "$granthosts" && ! $dbuser_existing; then
+    local_dbuser=true
+fi
+
+if $batch && $remote_host && $local_dbuser; then
     echo 1>&2
     remote_host_message 1>&2
     echo 1>&2
@@ -253,7 +260,7 @@ if ! $batch; then
     else
         echo "Creating the database and database user for your conference."
     fi
-    if test -z "$granthosts" && $remote_host; then
+    if $local_dbuser && $remote_host; then
         remote_host_message
         while true; do
             echo_n "Continue anyway? [y/N] "
@@ -264,7 +271,7 @@ if ! $batch; then
                 exit 1
             fi
         done
-    elif test -z "$granthosts"; then
+    elif $local_dbuser; then
         echo "* Access for the database user is allowed only from the local host."
     fi
     echo
@@ -363,7 +370,7 @@ root|mysql|debian-sys-maint|mysql.*|mariadb.*)
     echo "* The database user name '$DBUSER' is reserved." 1>&2
     exit 1;;
 esac
-if test -n "$MYCREATEDB_USER" -a "$DBUSER" = "$MYCREATEDB_USER"; then
+if ! $dbuser_existing && test -n "$MYCREATEDB_USER" -a "$DBUSER" = "$MYCREATEDB_USER"; then
     echo "* The database user must differ from the administrator account." 1>&2
     exit 1
 fi
@@ -587,20 +594,27 @@ fi
 ##
 
 create_options () {
-    test -n "$minimal_options" && echo '<?php
+    if test -n "$minimal_options"; then
+        echo '<?php
 global $Opt;'
-    test -z "$minimal_options" && awk 'BEGIN { p = 1 }
+    else
+        awk 'BEGIN { p = 1 }
 /^\$Opt\[.db/ { p = 0 }
-{ if (p) print }' < "${ETCDIR}${distoptions_file}"
+{ if (p) print }' < "${ETCDIR}${distoptions_file}" || return 1
+    fi
     cat <<__EOF__
 \$Opt["dbName"] = "$DBNAME";
 \$Opt["dbUser"] = "$DBUSER";
 \$Opt["dbPassword"] = "`php_dbpass`";
 __EOF__
-    test -n "$DBHOST" && echo '$Opt["dbHost"] = "'"$DBHOST"'";'
-    test -z "$minimal_options" && awk 'BEGIN { p = 0 }
+    if test -n "$DBHOST"; then
+        echo '$Opt["dbHost"] = "'"$DBHOST"'";'
+    fi
+    if test -z "$minimal_options"; then
+        awk 'BEGIN { p = 0 }
 /^\$Opt\[.db/ { p = 1; next }
-{ if (p) print }' < "${ETCDIR}${distoptions_file}"
+{ if (p) print }' < "${ETCDIR}${distoptions_file}" || return 1
+    fi
 }
 
 expected_options="`findoptions expected`"

@@ -174,22 +174,32 @@ class CreateDB_Batch {
         $d = file_get_contents($this->configfile);
         // separate into tokens
         preg_match_all('/\/\/[^\r\n]*+\r?+\n?+|\/\*.*?\*\/|\#[^\r\n]*+\r?+\n?+|\"(?:[^\\\\\"]|\\\\.)*+\"|\'(?:[^\\\\\']|\\\\[\\\\\']?+)*+\'|\?>|<<<|(?:[^\/\"\'?<]|\/(?![\/*])|\?(?!>)|<(?!<<))++/s', $d, $m);
-        assert(strlen($d) === strlen(join("", $m[0])));
-        // strip comments; exit if PHP closing tag found
-        // XXX does not handle heredocs or nowdocs
+        // strip comments; ignore all options if the file has text that does
+        // not tokenize, a heredoc or nowdoc (unsupported), or anything but
+        // whitespace after a PHP closing tag
+        $ignore = strlen($d) !== strlen(join("", $m[0]));
         $nt = [];
-        foreach ($m[0] as $s) {
-            if ($s === "?>" || $s === "<<<") {
-                return;
+        $pos = 0;
+        foreach ($ignore ? [] : $m[0] as $s) {
+            $pos += strlen($s);
+            if ($s === "?>" && trim(substr($d, $pos)) === "") {
+                break;
+            } else if ($s === "?>" || $s === "<<<") {
+                $ignore = true;
+                break;
             } else if (str_starts_with($s, "//") || $s[0] === "#" || str_starts_with($s, "/*")) {
                 $nt[] = "\n";
             } else {
                 $nt[] = $s;
             }
         }
+        if ($ignore) {
+            fwrite(STDERR, "* Cannot parse `{$this->configfile}`; ignoring its options.\n");
+            return;
+        }
         $t = join("", $nt);
         // parse for simple assignments
-        preg_match_all('/\$Opt\s*\[\s*(\"(?:[^\\\\\"]|\\\\.)*+\"|\'(?:[^\\\\\']|\\\\[\\\\\']?+)*+\')\s*\]\s*=\s*(true|false|null|[-+]?(?:\d+|\d+\.\d*|\.\d+)(?:[Ee][-+]?\d+|)|[-+]?0[xX][0-9a-f]+|\"(?:[^\\\\\"]|\\\\.)*+\"|\'(?:[^\\\\\']|\\\\[\\\\\']?+)*+\')\s*;/s', $t, $m, PREG_SET_ORDER);
+        preg_match_all('/\$Opt\s*\[\s*(\"(?:[^\\\\\"]|\\\\.)*+\"|\'(?:[^\\\\\']|\\\\[\\\\\']?+)*+\')\s*\]\s*=\s*(true|false|null|[-+]?(?:\d+|\d+\.\d*|\.\d+)(?:[Ee][-+]?\d+|)|[-+]?0[xX][0-9a-fA-F]+|\"(?:[^\\\\\"]|\\\\.)*+\"|\'(?:[^\\\\\']|\\\\[\\\\\']?+)*+\')\s*;/s', $t, $m, PREG_SET_ORDER);
         if (!empty($m)) {
             $this->configopt = [];
             foreach ($m as $ms) {
@@ -209,7 +219,7 @@ class CreateDB_Batch {
             return stripcslashes(substr($s, 1, -1));
         } else if ($s[0] === "'") {
             return preg_replace('/\\\\([\\\\\'])/', '$1', substr($s, 1, -1));
-        } else if (strpos($s, ".") === false && strpos($s, "E") === false && strpos($s, "e") === false) {
+        } else if (preg_match('/\A[-+]?(?:0[xX][0-9a-fA-F]+|\d+)\z/', $s)) {
             return intval($s, 0);
         }
         return floatval($s);
@@ -495,8 +505,8 @@ class CreateDB_Batch {
             return "Database user names can be at most " . self::DBUSER_MAXLEN . " bytes long";
         } else if (preg_match(self::DBUSER_RESERVED_REGEX, $this->dbuser)) {
             return "Database user name `{$this->dbuser}` is reserved";
-        } else if ($this->dbuser === $this->admin_user) {
-            return "The database user must differ from the administrator account `{$this->admin_user}`";
+        } else if ($this->replace_user && $this->dbuser === $this->admin_user) {
+            return "`--replace-user` would replace the administrator account `{$this->admin_user}`";
         }
         return null;
     }
@@ -986,11 +996,12 @@ class CreateDB_Batch {
             . "*     chmod g+r {$fn}\n");
     }
 
-    /** Check that the database user will be able to connect. With a remote
-     * database host, default grant hosts (the database server itself) are
-     * unlikely to suffice. */
+    /** Check that a new database user will be able to connect. With a
+     * remote database host, default grant hosts (the database server itself)
+     * are unlikely to suffice. An existing user keeps its current hosts. */
     function check_remote_dbhost() {
         if (!$this->grant
+            || $this->reuse_dbuser()
             || !empty($this->grant_host)
             || in_array($this->dbhost, ["localhost", "127.0.0.1", "::1"], true)) {
             return;
@@ -1012,7 +1023,6 @@ class CreateDB_Batch {
 
     /** @return int */
     function run() {
-        $this->check_remote_dbhost();
         $this->dblink();
         $this->check_create_privilege();
         $this->check_name();
@@ -1037,6 +1047,7 @@ class CreateDB_Batch {
                 $this->read_new_dbpass();
             }
         }
+        $this->check_remote_dbhost();
         if ($this->had_db) {
             $this->check_replace();
         }
