@@ -175,6 +175,10 @@ class Keywords_HelpTopic {
         } else {
             echo $hth->search_trow("has:response", "has author’s response");
         }
+        echo $hth->search_trow("has:response-attachment", "has a viewable attachment on an author’s response, including drafts you can view");
+        if (count($rrds) > 1) {
+            echo $hth->search_trow("has:{$rrds[1]->name}attachment", "has a viewable attachment on a {$rrds[1]->name} response");
+        }
         echo $hth->search_trow("anycmt:>1", "at least two visible comments, possibly <em>including</em> author’s response");
 
         echo $hth->tgroup("Leads");

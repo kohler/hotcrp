@@ -261,6 +261,10 @@
         "expand_function": "Comment_SearchTerm::response_factory"
     },
     {
+        "match": "([-\\w]+)attachment",
+        "expand_function": "Comment_SearchTerm::response_attachment_factory"
+    },
+    {
         "name": "cmtafter", "parse_function": "CmtAfter_SearchTerm::parse"
     },
     {

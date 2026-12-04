@@ -112,6 +112,11 @@ attachment by `docid` or uploading a new one: inline via `content` (raw text) or
 an uploaded file field in a `json` form request. An omitted `docs` key keeps the
 comment’s current attachments, and an omitted `text` key keeps its current text.
 
+When a response round disables attachments, authors and chairs can still keep
+or remove the response’s existing attachments. An attempt to add or replace an
+attachment rejects the entire edit to that response. In a bulk request, other
+items are processed independently.
+
 Changing a comment’s attachments requires `document:write` scope as well as
 `comment:write`. This covers adding, replacing, or removing an attachment, and
 deleting a comment that has attachments. Edits that leave the attachments

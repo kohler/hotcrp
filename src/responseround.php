@@ -21,6 +21,8 @@ class ResponseRound {
     public $wordlimit = 500;
     /** @var int */
     public $hard_wordlimit = 0;
+    /** @var bool */
+    public $allow_attachments = true;
     /** @var ?string */
     public $condition;
     /** @var ?SearchTerm */

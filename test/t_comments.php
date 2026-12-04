@@ -2982,6 +2982,8 @@ class Comments_Tester {
         xassert($this->u_mgbaker->can_view_paper($prow, true));
         xassert_neqq($fetch($this->u_mgbaker, $rcid, "resp.txt"), null);
         xassert_neqq($fetch($this->u_mgbaker, $ccid, "rev.txt"), null);
+        xassert_search($this->u_chair, "1 has:response-attachment", "1");
+        xassert_search($this->u_mgbaker, "1 has:response-attachment", "1");
 
         // the population the rule binds is the PC member who may read the
         // discussion but not open the paper. Only a conference whose comments
@@ -3006,6 +3008,8 @@ class Comments_Tester {
             $ccj = $prow->fetch_comments("commentId={$ccid}")[0]->unparse_json($u);
             xassert_eqq($rcj->docs ?? null, null);
             xassert_eqq(count($ccj->docs ?? []), 1);
+            xassert_search($u, "1 has:response-attachment", "");
+            xassert_search($u, "1 NOT has:response-attachment", "1");
         }
         $conf->save_refresh_setting("tracks", null);
         $prow = $conf->checked_paper_by_id(1);
@@ -3019,6 +3023,7 @@ class Comments_Tester {
 
         // document scope covers both, whoever wrote them
         $this->u_mgbaker->set_scope("comment:read");
+        xassert_search($this->u_mgbaker, "1 has:response-attachment", "");
         xassert_eqq($fetch($this->u_mgbaker, $rcid, "resp.txt"), null);
         xassert_eqq($fetch($this->u_mgbaker, $ccid, "rev.txt"), null);
         $this->u_mgbaker->set_scope();
@@ -3029,6 +3034,167 @@ class Comments_Tester {
     }
 
     // `unparse_text` is the mail rendering. A response longer than its round's
+    function test_response_attachment_upload_control() {
+        $conf = $this->conf;
+        $old_active = $conf->setting("resp_active");
+        $old_responses = $conf->setting_data("responses");
+        $old_docstore = $conf->opt("docstore");
+        $tmpdir = tempdir();
+        $test_rounds = json_decode($old_responses ?: "[{}]", true);
+        $round_index = count($test_rounds);
+        $test_rounds[] = ["name" => "AttachmentTest", "open" => Conf::$now - 1];
+        $test_rounds[] = ["name" => "AttachmentTest-Open", "open" => Conf::$now - 1];
+        $test_cids = [];
+        $conf->save_refresh_setting("resp_active", 1);
+        $conf->set_opt("docstore", "{$tmpdir}%h%x");
+        $conf->save_refresh_setting("responses", 1, json_encode($test_rounds));
+        $conf->refresh_settings();
+        try {
+            $pid = 1;
+            $author = $this->u_floyd;
+            $chair = $this->u_chair;
+            $paper = function () use ($conf, $pid) {
+                return $conf->checked_paper_by_id($pid);
+            };
+            $post = function ($user, $qreq) use ($paper) {
+                return call_api("=comment", $user, $qreq, $paper());
+            };
+            $upload = function ($content, $name, $mimetype) use ($chair) {
+                $qreq = (new Qrequest("POST", [
+                    "start" => 1, "temp" => 1, "size" => strlen($content),
+                    "filename" => $name, "mimetype" => $mimetype,
+                    "offset" => 0, "finish" => 1
+                ]))->approve_token()->set_file_content("blob", $content);
+                $j = call_api("=upload", $chair, $qreq, null);
+                xassert($j->ok, $j->message_list[0]->message ?? "");
+                return $j->token;
+            };
+
+            $j = $post($author, TestQreq::post_json([
+                "response" => "AttachmentTest", "text" => "Original", "draft" => true,
+                "docs" => [
+                    ["filename" => "first.txt", "content" => "First"],
+                    ["filename" => "second.txt", "content" => "Second"]
+                ]
+            ]));
+            xassert($j->ok, $j->message_list[0]->message ?? "");
+            $cid = $j->comment->cid;
+            $test_cids[] = $cid;
+            [$did1, $did2] = array_column($j->comment->docs, "docid");
+
+            $test_rounds[$round_index]["allow_attachments"] = false;
+            $conf->save_refresh_setting("responses", 1, json_encode($test_rounds));
+            xassert_search($chair, "1 has:response-attachment", "1");
+            xassert_search($chair, "1 has:attachmenttestattachment", "1");
+            xassert_search($this->u_mgbaker, "1 has:attachmenttestattachment", "");
+            xassert_search($this->u_mgbaker, "1 has:response-attachment", "");
+            xassert_search($this->u_mgbaker, "1 NOT has:response-attachment", "1");
+            $j = $post($author, TestQreq::post_json(["cid" => $cid, "text" => "Edited", "draft" => true]));
+            xassert($j->ok);
+            xassert_eqq(array_column($j->comment->docs, "docid"), [$did1, $did2]);
+
+            $j = $post($chair, TestQreq::post_json([
+                "text" => "Ordinary comment", "docs" => [["filename" => "other.txt", "content" => "Other"]]
+            ]));
+            xassert($j->ok);
+            $test_cids[] = $j->comment->cid;
+            $foreign = $j->comment->docs[0]->docid;
+
+            $args = ["c" => (string) $cid, "text" => "Rejected", "attachment:1" => $did1];
+            $form = (new Qrequest("POST", $args))->approve_token()
+                ->set_file_content("attachment:1:file", "New content", "new.txt", "text/plain");
+            $form_token = (new Qrequest("POST", $args + [
+                "attachment:1:delete" => 1,
+                "attachment:1:upload" => $upload("Token content", "new.txt", "text/plain")
+            ]))->approve_token();
+            $obj = ["cid" => $cid, "text" => "Rejected"];
+            $foreign_hash = $paper()->comment_by_id($j->comment->cid)->attachments()->document_by_index(0)->text_hash();
+            $form_json = (new Qrequest("POST", [
+                "json" => json_encode($obj + ["docs" => [["docid" => $did1, "content_file" => "file"]]])
+            ]))->approve_token()->set_file_content("file", "Form content", "new.txt", "text/plain");
+            $zip = TestQreq::post_zip([
+                "data.json" => $obj + ["docs" => [["content_file" => "new.txt"]]],
+                "new.txt" => "ZIP content"
+            ]);
+            $json_token = (new Qrequest("POST", ["upload" => $upload(
+                json_encode($obj + ["docs" => [["filename" => "new.txt", "content" => "Token JSON content"]]]),
+                "comment.json", "application/json"
+            )]))->approve_token();
+            $zip_token = (new Qrequest("POST", ["upload" => $upload(
+                $zip->body(), "comment.zip", "application/zip"
+            )]))->approve_token();
+            $nstore = $conf->fetch_ivalue("select count(*) from PaperStorage");
+            foreach ([
+                [$author, $form], [$chair, $form_token], [$chair, $form_json],
+                [$chair, $zip], [$chair, $json_token], [$chair, $zip_token],
+                [$author, TestQreq::post_json($obj + ["docs" => [["docid" => $did1, "content_base64" => base64_encode("New")]]])],
+                [$chair, TestQreq::post_json($obj + ["docs" => [["docid" => $foreign]]])],
+                [$chair, TestQreq::post_json($obj + ["docs" => [["hash" => $foreign_hash]]])],
+                [$chair, TestQreq::post_json($obj + ["docs" => [["docid" => $did1], ["docid" => $did1]]])],
+                [$chair, TestQreq::post_json($obj + ["delete" => true, "docs" => [["content" => "New"]]])]
+            ] as [$user, $qreq]) {
+                $jr = call_api_result("=comment", $user, $qreq, $paper());
+                xassert_eqq($jr->status, 400);
+                xassert_eqq($jr->message_item(0)->field, "docs");
+                xassert_str_contains($jr->message_item(0)->message, "Attachments are disabled");
+            }
+            xassert_eqq($conf->fetch_ivalue("select count(*) from PaperStorage"), $nstore);
+            $crow = $paper()->fetch_comments("commentId={$cid}")[0];
+            xassert_eqq($crow->raw_content(), "Edited");
+            xassert(($crow->commentType & CommentInfo::CT_DRAFT) !== 0);
+            xassert_eqq($crow->attachment_ids(), [$did1, $did2]);
+
+            $qreq = TestQreq::post_json([
+                $obj + ["pid" => $pid, "docs" => [["filename" => "new.txt", "content" => "Batch content"]]],
+                ["pid" => 3, "response" => "AttachmentTest-Open", "text" => "Open round",
+                 "docs" => [["filename" => "open.txt", "content" => "Open round attachment"]]],
+                ["pid" => 3, "response" => "AttachmentTest", "text" => "New response with a file",
+                 "docs" => [["content" => "New response attachment"]]],
+                ["pid" => 3, "response" => "AttachmentTest", "text" => "Text only"]
+            ], ["notify" => "off"]);
+            $j = call_api("=comments", $chair, $qreq);
+            xassert($j->ok);
+            xassert_eqq(array_column($j->status_list, "valid"), [false, true, false, true]);
+            xassert_eqq($j->comments[0], null);
+            xassert_eqq(count($j->comments[1]->docs), 1);
+            xassert_eqq($j->comments[2], null);
+            xassert_eqq($j->comments[3]->text, "Text only");
+            $test_cids[] = $j->comments[1]->cid;
+            $test_cids[] = $j->comments[3]->cid;
+            $crow = $paper()->fetch_comments("commentId={$cid}")[0];
+            xassert_eqq($crow->raw_content(), "Edited");
+            xassert_eqq($crow->attachment_ids(), [$did1, $did2]);
+
+            $j = $post($author, (new Qrequest("POST", [
+                "c" => (string) $cid, "text" => "Removed one",
+                "attachment:1" => $did1, "attachment:1:delete" => 1,
+                "attachment:2" => $did2
+            ]))->approve_token());
+            xassert($j->ok, $j->message_list[0]->message ?? "");
+            xassert_eqq(array_column($j->comment->docs, "docid"), [$did2]);
+            $j = $post($chair, TestQreq::post_json(["cid" => $cid, "docs" => [$j->comment->docs[0]]]));
+            xassert($j->ok);
+            xassert_eqq(array_column($j->comment->docs, "docid"), [$did2]);
+            $j = $post($chair, TestQreq::post_json(["cid" => $cid, "docs" => []]));
+            xassert($j->ok);
+            xassert_eqq($paper()->fetch_comments("commentId={$cid}")[0]->attachment_ids(), []);
+            xassert_search($chair, "1 has:response-attachment", "");
+            xassert_search($chair, "3 has:response-attachment", "3");
+            xassert_search($chair, "3 has:attachmenttestattachment", "");
+            xassert_search($chair, "3 has:attachmenttest-open-attachment", "3");
+        } finally {
+            foreach ($test_cids as $test_cid) {
+                $conf->qe("delete from PaperComment where commentId=?", $test_cid);
+                $conf->qe("delete from DocumentLink where linkType=? and linkId=?", DTYPE_COMMENT, $test_cid);
+            }
+            $conf->set_opt("docstore", $old_docstore);
+            $conf->save_refresh_setting("responses", $old_responses === null ? null : 1, $old_responses);
+            $conf->save_refresh_setting("resp_active", $old_active);
+            $conf->refresh_settings();
+            MailChecker::clear();
+        }
+    }
+
     // word limit is cut there with a marker saying whether the rest is on the
     // website; past the hard limit there is no rest, and the text is cut even
     // when the caller did not ask for truncation.

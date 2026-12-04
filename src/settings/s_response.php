@@ -17,6 +17,8 @@ class Response_Setting {
     public $wordlimit;
     /** @var ?int */
     public $hard_wordlimit;
+    /** @var ?int */
+    public $allow_attachments = 1;
     /** @var string */
     public $condition = "all";
     /** @var string */
@@ -41,6 +43,7 @@ class Response_Setting {
         $rs->grace = $rrd->grace;
         $rs->wordlimit = $rs->old_wordlimit = $rrd->wordlimit;
         $rs->hard_wordlimit = $rrd->hard_wordlimit;
+        $rs->allow_attachments = $rrd->allow_attachments ? 1 : 0;
         $rs->condition = $rrd->condition ?? "all";
         $rs->instructions = $rrd->instructions ?? $rs->default_instructions($conf);
         return $rs;
@@ -77,6 +80,9 @@ class Response_Setting {
             $j->hwl = $this->hard_wordlimit;
         } else if ($wl !== 500) {
             $j->wl = $wl;
+        }
+        if (!$this->allow_attachments) {
+            $j->allow_attachments = false;
         }
         if (($this->condition ?? "") !== ""
             && $this->condition !== "all") {
@@ -179,6 +185,17 @@ class Response_SettingParser extends SettingParser {
         $sv->print_entry_group("response/{$this->ctr}/hard_wordlimit", "Hard word limit", [
             "horizontal" => true,
             "hint" => is_int($this->ctr) && $this->ctr > 1 ? null : "Words beyond the soft limit are hidden from reviewers by default. Reviewers can’t see words beyond the hard limit."
+        ]);
+    }
+
+    function print_allow_attachments(SettingValues $sv) {
+        $name = "response/{$this->ctr}/allow_attachments";
+        $checkbox = Ht::hidden("has_{$name}", 1)
+            . Ht::checkbox($name, 1, !!$sv->vstr($name), $sv->sjs($name, ["class" => "ml-0"]));
+        $sv->print_control_group($name, "Allow&nbsp;attachments", $checkbox, [
+            "horizontal" => true,
+            "group_class" => "mb-3",
+            "hint" => "Turning this off blocks new uploads and replacements. Existing attachments remain visible under the usual permissions. Authors and chairs can still remove them."
         ]);
     }
 
