@@ -28,6 +28,9 @@ class Lead_PaperColumn extends PaperColumn {
         }
         return 0;
     }
+    function header(PaperList $pl, $is_text) {
+        return Ftext::as($is_text ? 0 : 5, $pl->conf->_("<0>Discussion lead"));
+    }
     function sort_name() {
         return $this->sort_name_with_options("format");
     }

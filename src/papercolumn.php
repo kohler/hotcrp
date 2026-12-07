@@ -785,10 +785,10 @@ class ReviewerType_PaperColumn extends PaperColumn {
         list($ranal, $flags) = $this->analysis($pl, $row);
         $t = [];
         if ($flags & self::F_LEAD) {
-            $t[] = "Lead";
+            $t[] = Ftext::as(0, $pl->conf->_("<0>Lead"));
         }
         if ($flags & self::F_SHEPHERD) {
-            $t[] = "Shepherd";
+            $t[] = Ftext::as(0, $pl->conf->_("<0>Shepherd"));
         }
         if ($ranal) {
             $t[] = $ranal->icon_text();

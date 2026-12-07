@@ -612,9 +612,9 @@ class ContactList {
             }
             return "Incomplete reviews";
         case self::FIELD_LEADS:
-            return "Leads";
+            return $this->conf->_5("<0>Leads");
         case self::FIELD_SHEPHERDS:
-            return "Shepherds";
+            return $this->conf->_5("<0>Shepherds");
         case self::FIELD_REVIEW_RATINGS:
             return '<span class="hastitle" title="Ratings of reviews">Rating</a>';
         case self::FIELD_SELECTOR:

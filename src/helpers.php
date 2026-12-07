@@ -734,12 +734,14 @@ function review_type_icon($revtype, $classes = null) {
 
 /** @return string */
 function review_lead_icon() {
-    return '<span class="rto rtlead" title="Lead"><span class="rti">L</span></span>';
+    $t = htmlspecialchars(Ftext::as(0, Conf::$main->_("<0>Lead")));
+    return "<span class=\"rto rtlead\" title=\"{$t}\"><span class=\"rti\">L</span></span>";
 }
 
 /** @return string */
 function review_shepherd_icon() {
-    return '<span class="rto rtshep" title="Shepherd"><span class="rti">S</span></span>';
+    $t = htmlspecialchars(Ftext::as(0, Conf::$main->_("<0>Shepherd")));
+    return "<span class=\"rto rtshep\" title=\"{$t}\"><span class=\"rti\">S</span></span>";
 }
 
 /** @return string */

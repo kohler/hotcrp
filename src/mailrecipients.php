@@ -240,8 +240,8 @@ class MailRecipients extends MessageSet {
         $this->add_recpt("uncmyextrev", "Your requested reviewers with incomplete reviews", "req", self::F_ANYPC | ($hide ? self::F_HIDE : 0) | self::F_REV | self::F_REV_INCOMPLETE | self::F_REV_EXT | self::F_REV_MYREQ);
 
         if ($user->is_manager()) {
-            $this->add_recpt("lead", "Discussion leads", "s", $any_lead ? 0 : self::F_HIDE);
-            $this->add_recpt("shepherd", "Shepherds", "s", $any_shepherd ? 0 : self::F_HIDE);
+            $this->add_recpt("lead", Ftext::as(0, $this->conf->_("<0>Discussion leads")), "s", $any_lead ? 0 : self::F_HIDE);
+            $this->add_recpt("shepherd", Ftext::as(0, $this->conf->_("<0>Shepherds")), "s", $any_shepherd ? 0 : self::F_HIDE);
         }
 
         // PC

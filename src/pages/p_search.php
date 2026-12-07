@@ -125,10 +125,10 @@ class Search_Page {
         }
 
         if ($user->isPC && $pl->has("lead")) {
-            $this->checkbox_item(20, "lead", "Discussion leads");
+            $this->checkbox_item(20, "lead", $this->conf->_5("<0>Discussion leads"));
         }
         if ($user->isPC && $pl->has("shepherd")) {
-            $this->checkbox_item(20, "shepherd", "Shepherds");
+            $this->checkbox_item(20, "shepherd", $this->conf->_5("<0>Shepherds"));
         }
 
         // Scores group

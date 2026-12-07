@@ -121,7 +121,7 @@ class MentionLister {
                 return;
             }
         }
-        $au = Author::make_last("Shepherd");
+        $au = Author::make_last(Ftext::as(0, $user->conf->_("<0>Shepherd")));
         $au->contactId = $prow->shepherdContactId;
         $au->status = Author::STATUS_ANONYMOUS_REVIEWER;
         $this->lists["reviewers"][] = new MentionPhrase($au, MentionPhrase::TF_SHEPHERD);

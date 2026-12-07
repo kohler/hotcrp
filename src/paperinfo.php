@@ -1865,7 +1865,7 @@ class PaperInfo {
         if (($mt & MentionPhrase::TF_SHEPHERD) !== 0
             && $cid > 0
             && $this->shepherdContactId === $cid) {
-            return "Shepherd";
+            return Ftext::as(0, $this->conf->_("<0>Shepherd"));
         }
         $rrow = ($mt & MentionPhrase::TF_REVIEWER) !== 0 ? $this->review_by_user($cid) : null;
         if ($rrow

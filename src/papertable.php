@@ -1627,7 +1627,9 @@ class PaperTable {
         $this->_ps_start($psid, $extra);
     }
 
-    private function _print_ps_lead_shepherd($type, $name) {
+    /** @param 'manager'|'lead'|'shepherd' $type
+     * @param string $title Ftext */
+    private function _print_ps_lead_shepherd($type, $title) {
         $editable = $type === "manager" ? $this->user->privChair : $this->admin;
         $extrev_shepherd = $type === "shepherd" && $this->conf->setting("extrev_shepherd");
 
@@ -1638,7 +1640,7 @@ class PaperTable {
         $value = $this->prow->$field;
 
         $this->_ps_start_expandable($type, false, $editable ? ["class" => "ui-fold js-unfold-pcselector js-fold-focus need-paper-select-api"] : []);
-        echo $this->papt($name, [
+        echo $this->papt(Ftext::as(5, $title), [
                 "type" => "ps", "fold" => $editable ? "x" : false,
                 "aria-controls" => "f-{$type}"
             ]);
@@ -1661,7 +1663,7 @@ class PaperTable {
                 $selopt .= " extrev";
             }
             echo "<form id=\"f-{$type}\" class=\"ui-submit uin\" hidden>",
-                Ht::select($type, [], 0, ["class" => "w-99 want-focus", "data-pcselector-options" => $selopt . " selected", "data-pcselector-selected" => $value, "aria-label" => $name]),
+                Ht::select($type, [], 0, ["class" => "w-99 want-focus", "data-pcselector-options" => $selopt . " selected", "data-pcselector-selected" => $value, "aria-label" => Ftext::as(0, $title)]),
                 '</form>';
         }
 
@@ -2391,7 +2393,7 @@ class PaperTable {
         if (($this->prow->managerContactId > 0
              || ($this->user->privChair && $this->mode === "assign"))
             && $this->user->can_view_manager($this->prow)) {
-            $this->_print_ps_lead_shepherd("manager", "Paper administrator");
+            $this->_print_ps_lead_shepherd("manager", $this->conf->_("<0>Paper administrator"));
         }
     }
 
@@ -2498,13 +2500,13 @@ class PaperTable {
 
     function print_ps_lead() {
         if ($this->user->can_view_lead($this->prow)) {
-            $this->_print_ps_lead_shepherd("lead", "Discussion lead");
+            $this->_print_ps_lead_shepherd("lead", $this->conf->_("<0>Discussion lead"));
         }
     }
 
     function print_ps_shepherd() {
         if ($this->user->can_view_shepherd($this->prow)) {
-            $this->_print_ps_lead_shepherd("shepherd", "Shepherd");
+            $this->_print_ps_lead_shepherd("shepherd", $this->conf->_("<0>Shepherd"));
         }
     }
 

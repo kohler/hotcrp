@@ -591,7 +591,7 @@ class CommentInfo {
             && (!$idable || $viewer->can_view_shepherd($this->prow));
         if ($shepherd
             && ($this->commentType & self::CTM_VIS) === self::CTVIS_AUTHOR) {
-            return "Shepherd";
+            return Ftext::as(0, $this->conf->_("<0>Shepherd"));
         }
         // A review pseudonym ("Reviewer A") shown next to a revealed author
         // name would deanonymize a blind review, so offer it only when the
@@ -607,7 +607,7 @@ class CommentInfo {
             }
         }
         if ($shepherd) {
-            return "Shepherd";
+            return Ftext::as(0, $this->conf->_("<0>Shepherd"));
         }
         if (($this->commentType & self::CT_BYADMINISTRATOR) !== 0) {
             return "Administrator";

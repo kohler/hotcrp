@@ -53,6 +53,41 @@ class PaperTable_Tester {
         xassert_lt(strpos($html, 'id="s-tags"'), strpos($html, 'id="s-test"'));
     }
 
+    function test_lead_shepherd_titles_translatable() {
+        $conf = $this->conf;
+        $fmt = $conf->fmt();
+        $fmt->define_override("<0>Discussion lead", "<0>Advocate & champion");
+        $fmt->define_override("<0>Shepherd", "<0>Advisor");
+        try {
+            $prow = $conf->checked_paper_by_id(1);
+            $qreq = TestQreq::get(["p" => 1])->set_user($this->u_chair);
+            $pt = new PaperTable($qreq, $prow);
+            $pt->resolve_comments();
+            $pt->resolve_review(false);
+            ob_start();
+            $pt->print_paper_info();
+            $html = ob_get_clean();
+
+            $pl = new PaperList("empty", new PaperSearch($this->u_chair, "1"));
+            $hdrs = [];
+            foreach (["lead", "shepherd"] as $name) {
+                $col = PaperColumn::make($conf, $conf->paper_columns($name, $this->u_chair)[0]);
+                $hdrs[$name] = [$col->header($pl, true), $col->header($pl, false)];
+            }
+        } finally {
+            $fmt->remove_overrides();
+        }
+        // paper page sidebar: caption is HTML, selector label is text
+        xassert_str_contains($html, '>Advocate &amp; champion</');
+        xassert_str_contains($html, 'aria-label="Advocate &amp; champion"');
+        xassert_str_contains($html, '>Advisor</');
+        xassert_str_contains($html, 'aria-label="Advisor"');
+        xassert_not_str_contains($html, "Discussion lead");
+        // paper list column headers
+        xassert_eqq($hdrs["lead"] ?? null, ["Advocate & champion", "Advocate &amp; champion"]);
+        xassert_eqq($hdrs["shepherd"] ?? null, ["Advisor", "Advisor"]);
+    }
+
     function test_paper_tag_sections_and_page_groups() {
         $conf = $this->conf;
         $conf->save_refresh_setting("tag_vote", 1, "vote#10");
