@@ -950,6 +950,8 @@ class CsvGenerator {
     static function quote($text, $quote_empty = false) {
         if ($text === null || $text === "") {
             return $quote_empty ? '""' : $text;
+        } else if (is_int($text) || is_float($text)) {
+            return (string) $text;
         }
         $text = (string) $text;
         if (preg_match('/\A[-_@\/\$+A-Za-z0-9.](?:[-_@\/\$+A-Za-z0-9. \t]*[-_@\/\$+A-Za-z0-9.]|)\z/', $text)) {
