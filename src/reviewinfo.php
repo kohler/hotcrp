@@ -1137,6 +1137,11 @@ class ReviewInfo implements JsonSerializable {
         }
         $this->conf->qe("delete from ReviewRating where paperId=? and reviewId=?",
             $this->paperId, $this->reviewId);
+        // a reviewer who declined may still reconsider; links for removed
+        // reviews expire soon
+        if ($action !== "declined") {
+            ReviewAccept_Capability::limit_for_removed_review($this->conf, $this->reviewId);
+        }
         // update global settings
         if ($this->reviewToken !== 0) {
             $this->conf->update_rev_tokens_setting(-1);

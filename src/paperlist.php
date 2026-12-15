@@ -1689,7 +1689,7 @@ final class PaperList extends MessageSet {
         $pt = $this->_view_linkto ?? "paper";
         $pm = ["p" => $row->paperId];
         if ($pt === "finishreview") {
-            $ci = $row->contact_info($this->user);
+            $ci = $this->user->__rights($row);
             $pt = $ci->review_status <= PaperContactInfo::CIRS_UNSUBMITTED ? "review" : "paper";
         } else if ($pt === "paperedit") {
             $pt = "paper";

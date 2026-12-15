@@ -1204,6 +1204,38 @@ class Permission_Tester {
         Contact::update_rights(); // forget Marina's cached rights
     }
 
+    function test_actas_hidden_papers_not_shared() {
+        // a chair conflicted with a paper managed by someone else may act as
+        // that manager, but the act-as user cannot see the paper; other
+        // objects for the manager can, whichever is checked first
+        $paper4 = $this->conf->checked_paper_by_id(4);
+        xassert_eqq($paper4->managerContactId, $this->u_marina->contactId);
+        xassert(!$paper4->has_conflict($this->u_chair));
+        xassert_assign($this->u_chair, "paper,action,user\n4,conflict,chair@_.com\n");
+
+        $chair = $this->conf->fresh_user_by_email("chair@_.com");
+        $actas = $chair->activate(TestQreq::get(["actas" => "marina@poema.ru"]), true);
+        xassert($actas->is_actas_user());
+        $marina = $this->conf->fresh_user_by_email("marina@poema.ru");
+
+        // plain user checked first
+        $prow = $this->conf->checked_paper_by_id(4);
+        xassert($marina->can_view_paper($prow));
+        xassert($marina->can_manage($prow));
+        xassert(!$actas->can_view_paper($prow));
+        xassert(!$actas->can_manage($prow));
+
+        // act-as user checked first
+        $prow = $this->conf->checked_paper_by_id(4);
+        xassert(!$actas->can_view_paper($prow));
+        xassert(!$actas->can_manage($prow));
+        xassert($marina->can_view_paper($prow));
+        xassert($marina->can_manage($prow));
+
+        xassert_assign($this->conf->root_user(), "paper,action,user\n4,clearconflict,chair@_.com\n");
+        Contact::update_rights();
+    }
+
     /** @param Contact $user
      * @param string $pids
      * @return string */

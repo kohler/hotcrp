@@ -935,6 +935,182 @@ class Scope_Tester {
         xassert(!$ju->scope_allows(TokenScope::S_SUB_WRITE, $ju->checked_paper_by_id(2)));
     }
 
+    function test_scoped_rights_not_shared_between_user_objects() {
+        // a paper caches rights by user ID; a scoped user must not pick up
+        // rights computed for another object for the same account (e.g.,
+        // an unscoped one loaded to send notifications), or vice versa
+        $cid = $this->u_chair->contactId;
+        $unscoped = $this->conf->fresh_user_by_id($cid);
+        $scoped = $this->conf->fresh_user_by_id($cid);
+        $scoped->set_scope("review:write");
+        $scoped2 = $this->conf->fresh_user_by_id($cid);
+        $scoped2->set_scope("review:admin");
+
+        // unscoped user checked first
+        $prow = $this->conf->checked_paper_by_id(1);
+        xassert($unscoped->can_manage_reviews($prow));
+        xassert(!$scoped->can_manage_reviews($prow));
+        xassert($scoped2->can_manage_reviews($prow));
+        xassert(!$scoped2->can_manage($prow));
+        xassert($scoped->can_view_paper($prow));
+
+        // scoped user checked first
+        $prow = $this->conf->checked_paper_by_id(1);
+        xassert(!$scoped->can_manage_reviews($prow));
+        xassert($scoped2->can_manage_reviews($prow));
+        xassert($unscoped->can_manage_reviews($prow));
+        xassert($unscoped->can_manage($prow));
+        xassert(!$scoped2->can_manage($prow));
+
+        // rights cache reset between checks, as when a review is saved
+        $prow = $this->conf->checked_paper_by_id(1);
+        xassert(!$scoped->can_manage_reviews($prow));
+        $prow->update_rights();
+        xassert($unscoped->can_manage_reviews($prow));
+        xassert(!$scoped->can_manage_reviews($prow));
+
+        // conflict override is also kept per scope
+        $prow = $this->conf->checked_paper_by_id(1);
+        $unscoped->add_overrides(Contact::OVERRIDE_CONFLICT);
+        $scoped->add_overrides(Contact::OVERRIDE_CONFLICT);
+        xassert($unscoped->can_manage_reviews($prow));
+        xassert(!$scoped->can_manage_reviews($prow));
+        xassert($unscoped->can_manage_reviews($prow));
+    }
+
+    /** Return a user with no access to `$prow`, plus a review-accept
+     * capability for one of its reviews.
+     * @return array{Contact,Contact} */
+    private function capability_holder_pair(PaperInfo $prow, ?ReviewInfo $rrow = null) {
+        $email = "capholder@_.com";
+        if (!$this->conf->fresh_user_by_email($email)) {
+            Contact::make_email($this->conf, $email)->store();
+        }
+        $rrow = $rrow ?? $prow->reviews_as_list()[0];
+        $plain = $this->conf->fresh_user_by_email($email);
+        xassert(!$plain->isPC);
+        xassert(!$plain->can_view_paper($prow));
+        $holder = $this->conf->fresh_user_by_email($email);
+        $holder->set_capability("@ra{$prow->paperId}", $rrow->contactId);
+        return [$plain, $holder];
+    }
+
+    function test_capability_rights_not_shared_between_user_objects() {
+        // rights a capability lends to one object do not reach another object
+        // for the same account, and vice versa
+        [$plain, $holder] = $this->capability_holder_pair($this->conf->checked_paper_by_id(1));
+
+        // plain user checked first
+        $prow = $this->conf->checked_paper_by_id(1);
+        xassert(!$plain->can_view_paper($prow));
+        xassert($holder->can_view_paper($prow));
+        xassert(!$plain->can_view_paper($prow));
+
+        // capability holder checked first
+        $prow = $this->conf->checked_paper_by_id(1);
+        xassert($holder->can_view_paper($prow));
+        xassert(!$plain->can_view_paper($prow));
+        xassert($holder->can_view_paper($prow));
+
+        // same with scope override
+        $plain->add_overrides(Contact::OVERRIDE_SCOPE);
+        $holder->add_overrides(Contact::OVERRIDE_SCOPE);
+        $prow = $this->conf->checked_paper_by_id(1);
+        xassert($holder->can_view_paper($prow));
+        xassert(!$plain->can_view_paper($prow));
+        $prow = $this->conf->checked_paper_by_id(1);
+        xassert(!$plain->can_view_paper($prow));
+        xassert($holder->can_view_paper($prow));
+        $this->conf->qe("delete from ContactInfo where email=?", "capholder@_.com");
+    }
+
+    function test_session_review_token_rights_not_shared() {
+        // review tokens loaded from the session, like other per-object
+        // permission state, do not reach other objects for the same account
+        $rrow = $this->accepted_external_review();
+        $pid = $rrow->paperId;
+        $this->conf->qe("update PaperReview set reviewToken=? where reviewId=?", 987654321, $rrow->reviewId);
+        $this->conf->update_rev_tokens_setting(1);
+        $email = "capholder@_.com";
+        if (!$this->conf->fresh_user_by_email($email)) {
+            Contact::make_email($this->conf, $email)->store();
+        }
+        try {
+            $qs = TestQsession::start_request(null);
+            $qs->open();
+            $qreq = TestQreq::get()->set_conf($this->conf)->set_qsession($qs);
+            $qreq->set_csession("rev_tokens", [987654321]);
+            $holder = $this->conf->fresh_user_by_email($email)->activate($qreq, true);
+            xassert_eqq($holder->review_tokens(), [987654321]);
+            $plain = $this->conf->fresh_user_by_email($email);
+
+            foreach ([false, true] as $holder_first) {
+                $prow = $this->conf->checked_paper_by_id($pid);
+                if ($holder_first) {
+                    xassert($holder->can_view_paper($prow));
+                }
+                xassert(!$plain->can_view_paper($prow));
+                xassert_eqq($prow->review_type($plain), 0);
+                xassert(!$prow->has_active_reviewer($plain));
+                xassert($holder->can_view_paper($prow));
+                xassert($prow->review_type($holder) > 0);
+                xassert($prow->has_active_reviewer($holder));
+            }
+        } finally {
+            $this->conf->qe("update PaperReview set reviewToken=0 where reviewId=?", $rrow->reviewId);
+            $this->conf->update_rev_tokens_setting(-1);
+            xassert_assign($this->conf->root_user(), "paper,action,user\n1,clearreview,extcap@_.com\n");
+            $this->conf->qe("delete from ContactInfo where email?a", [$email, "extcap@_.com"]);
+        }
+    }
+
+    /** Return an accepted external review of #1, by `extcap@_.com`.
+     * @return ReviewInfo */
+    private function accepted_external_review() {
+        xassert_assign($this->conf->root_user(), "paper,action,user\n1,review,extcap@_.com,external\n");
+        $extu = $this->conf->checked_user_by_email("extcap@_.com");
+        $this->conf->qe("update PaperReview set rflags=rflags|? where paperId=1 and contactId=?", ReviewInfo::RF_ACKNOWLEDGED, $extu->contactId);
+        Contact::update_rights();
+        $rrow = $this->conf->checked_paper_by_id(1)->review_by_user($extu);
+        xassert($rrow && $rrow->reviewType === REVIEW_EXTERNAL);
+        return $rrow;
+    }
+
+    function test_external_capability_rights_not_shared() {
+        // as above, for a capability that lends an external review
+        $rrow = $this->accepted_external_review();
+        $prow = $this->conf->checked_paper_by_id(1);
+        [$plain, $holder] = $this->capability_holder_pair($prow, $rrow);
+        try {
+            foreach ([false, true] as $holder_first) {
+                $prow = $this->conf->checked_paper_by_id(1);
+                if ($holder_first) {
+                    xassert($holder->can_view_paper($prow));
+                }
+                xassert(!$plain->can_view_paper($prow));
+                xassert_eqq($prow->review_type($plain), 0);
+                xassert($holder->can_view_paper($prow));
+                xassert_eqq($prow->review_type($holder), REVIEW_EXTERNAL);
+                xassert($prow->has_active_reviewer($holder));
+                xassert(!$prow->has_active_reviewer($plain));
+            }
+        } finally {
+            xassert_assign($this->conf->root_user(), "paper,action,user\n1,clearreview,extcap@_.com\n");
+            $this->conf->qe("delete from ContactInfo where email?a", ["capholder@_.com", "extcap@_.com"]);
+        }
+    }
+
+    function test_cloned_user_rights_not_shared() {
+        [, $holder] = $this->capability_holder_pair($this->conf->checked_paper_by_id(1));
+        $prow = $this->conf->checked_paper_by_id(1);
+        xassert($holder->can_view_paper($prow));
+        $clone = clone $holder;
+        $clone->clear_capabilities();
+        xassert(!$clone->can_view_paper($prow));
+        xassert($holder->can_view_paper($prow));
+        $this->conf->qe("delete from ContactInfo where email=?", "capholder@_.com");
+    }
+
     function test_job_requires_account() {
         // a job made by the root user runs as root...
         $tok = Job_Token::make($this->conf->root_user(), "Autoassign", []);

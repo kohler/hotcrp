@@ -568,6 +568,66 @@ class RequestReviewAPI_Tester {
         }
     }
 
+    function test_review_link_shortened_when_review_removed() {
+        // removing a review limits its review-accept links to one more day,
+        // and using such a link no longer extends it; declining does neither
+        $conf = $this->conf;
+        $emails = ["linkdecline@_.com", "linkremove@_.com"];
+        xassert_assign($this->u_chair, "paper,action,email\n{$this->pid},review,{$emails[0]},external\n{$this->pid},review,{$emails[1]},external\n");
+        $prow = $conf->checked_paper_by_id($this->pid);
+        $toks = [];
+        foreach ($emails as $i => $email) {
+            $toks[$i] = ReviewAccept_Capability::make($prow->checked_review_by_user($conf->checked_user_by_email($email)), true);
+        }
+        try {
+            $day = Conf::$now + 86400;
+            $before = [TokenInfo::find($toks[0]->salt, $conf), TokenInfo::find($toks[1]->salt, $conf)];
+            xassert($before[0]->timeInvalid > $day);
+            xassert($before[1]->timeInvalid > $day);
+
+            // the reviewer declines through the link: link unchanged
+            $u = Contact::make($conf);
+            $u->apply_capability_text($toks[0]->salt);
+            $prow = $conf->checked_paper_by_id($this->pid);
+            $rid = $prow->checked_review_by_user($conf->checked_user_by_email($emails[0]))->reviewId;
+            $j = call_api("=declinereview", $u, ["r" => (string) $rid], $prow);
+            xassert($j->ok);
+            $after = TokenInfo::find($toks[0]->salt, $conf);
+            xassert($after->is_active());
+            xassert($after->timeInvalid > $day);
+            xassert(!$after->data("removed"));
+
+            // the chair removes the review: link limited to a day
+            $day = Conf::$now + 86400;
+            xassert_assign($this->u_chair, "paper,action,email\n{$this->pid},clearreview,{$emails[1]}\n");
+            $after = TokenInfo::find($toks[1]->salt, $conf);
+            xassert($after->is_active());
+            xassert($after->timeInvalid <= $day);
+            xassert($after->timeExpires <= $day);
+            xassert($after->data("removed"));
+
+            // ...and using it does not extend it
+            $u = Contact::make($conf);
+            $u->apply_capability_text($toks[1]->salt);
+            xassert_eqq($u->reviewer_capability($this->pid), $conf->checked_user_by_email($emails[1])->contactId);
+            $after = TokenInfo::find($toks[1]->salt, $conf);
+            xassert($after->timeUsed > 0);
+            xassert($after->timeInvalid <= $day);
+
+            // a declined review's link is still extended by use
+            $conf->qe("update Capability set timeInvalid=? where salt=?", $day, $toks[0]->salt);
+            $u = Contact::make($conf);
+            $u->apply_capability_text($toks[0]->salt);
+            xassert(TokenInfo::find($toks[0]->salt, $conf)->timeInvalid > $day);
+        } finally {
+            foreach ($toks as $tok) {
+                $conf->qe("delete from Capability where salt=?", $tok->salt);
+            }
+            $conf->qe("delete from PaperReviewRefused where paperId=? and contactId in (select contactId from ContactInfo where email?a)", $this->pid, $emails);
+            $conf->qe("delete from ContactInfo where email?a", $emails);
+        }
+    }
+
     function test_requestreview_creates_nonplaceholder_reviewer() {
         $conf = $this->conf;
         $email = "newrev-req-probe@example.edu";

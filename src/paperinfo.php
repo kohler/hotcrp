@@ -116,7 +116,11 @@ final class PaperContactInfo {
     const CIRS_SUBMITTED = 4;     // review submitted
 
     /** @var ?PaperContactInfo */
-    private $forced_rights_link = null;
+    private $forced_rights_link;
+    /** @var ?TokenScope */
+    public $scope;
+    /** @var int */
+    public $scope_bits;
 
     // set by Contact::rights()
     /** @var int */
@@ -125,32 +129,32 @@ final class PaperContactInfo {
     const CIF_ALLOW_ADMIN_0 = 0x2;
     const CIF_OVERRIDE_CONFLICT = 0x4;
     const CIF_OVERRIDE_SCOPE = 0x8;
-    const CIFM_SET0 = 0xF;
-    const CIF_RECURSION = 0x10;
-    const CIF_SET1 = 0x20;
-    const CIF_ALLOW_ADMIN = 0x40;
-    const CIF_IS_ADMIN = 0x80;
-    const CIF_ALLOW_MANAGE = 0x100;
-    const CIFM_CAN_MANAGE = 0x180;
-    const CIF_ALLOW_PC_BROAD = 0x200;
-    const CIF_ALLOW_PC = 0x400;
-    const CIF_ALLOW_AUTHOR_EDIT = 0x800;
-    const CIF_AUTHOR_VIEW = 0x1000;
-    const CIF_CONFLICT_VIEW = 0x2000;
-    const CIF_ACT_AUTHOR_VIEW = 0x4000;
-    const CIF_ALLOW_AUTHOR_VIEW = 0x8000;
-    const CIF_CAN_VIEW_DECISION = 0x10000;
-    const CIF_VIEW = 0x20000;
-    const CIF_VIEW_DOC = 0x40000;
-    const CIF_VIA_CAPABILITY = 0x80000;
-    const CIF_SET2 = 0x100000;
-    const CIF_ALLOW_VIEW_AUTHORS = 0x200000;
-    const CIF_PREFER_VIEW_AUTHORS = 0x400000;
-    const CIFSHIFT_VIEW_AUTHORS_STATE = 21; // === log2(CIF_ALLOW_VIEW_AUTHORS)
-    const CIF_SET3 = 0x800000;
-    const CIF_CAN_VIEW_SUBMITTED_REVIEW = 0x1000000;
-    /** @var int */
-    public $scope_bits;
+    const CIF_HAS_CAPABILITY = 0x10;
+    const CIFM_SET0 = 0x1F;
+    const CIF_RECURSION = 0x20;
+    const CIF_SET1 = 0x40;
+    const CIF_ALLOW_ADMIN = 0x80;
+    const CIF_IS_ADMIN = 0x100;
+    const CIF_ALLOW_MANAGE = 0x200;
+    const CIFM_CAN_MANAGE = 0x300;
+    const CIF_ALLOW_PC_BROAD = 0x400;
+    const CIF_ALLOW_PC = 0x800;
+    const CIF_ALLOW_AUTHOR_EDIT = 0x1000;
+    const CIF_AUTHOR_VIEW = 0x2000;
+    const CIF_CONFLICT_VIEW = 0x4000;
+    const CIF_ACT_AUTHOR_VIEW = 0x8000;
+    const CIF_ALLOW_AUTHOR_VIEW = 0x10000;
+    const CIF_CAN_VIEW_DECISION = 0x20000;
+    const CIF_VIEW = 0x40000;
+    const CIF_VIEW_DOC = 0x80000;
+    const CIF_VIA_CAPABILITY = 0x100000;
+    const CIF_SET2 = 0x200000;
+    const CIF_ALLOW_VIEW_AUTHORS = 0x400000;
+    const CIF_PREFER_VIEW_AUTHORS = 0x800000;
+    const CIFSHIFT_VIEW_AUTHORS_STATE = 22; // === log2(CIF_ALLOW_VIEW_AUTHORS)
+    const CIF_SET3 = 0x1000000;
+    const CIF_CAN_VIEW_SUBMITTED_REVIEW = 0x2000000;
+
     /** @var bool */
     public $primary_administrator;
 
@@ -204,7 +208,7 @@ final class PaperContactInfo {
         if (isset($prow->myReviewPermissions)) {
             $ci->mark_my_review_permissions($prow->conf, $prow->myReviewPermissions);
         } else if ($prow->reviewSignatures !== null) {
-            foreach ($prow->reviews_by_user($user->contactId, $user->review_tokens()) as $rrow) {
+            foreach ($prow->reviews_by_user($user->contactId) as $rrow) {
                 $ci->mark_review($rrow);
             }
         }
@@ -390,10 +394,8 @@ final class PaperContactInfo {
 
     /** @param Contact $user */
     static function load_into(PaperInfo $prow, $user) {
-        // fake user with no DB capabilities (e.g., author_user()) requires no load
-        $rev_tokens = $user->review_tokens();
-        if ($user->contactXid <= 0
-            && !$rev_tokens) {
+        // fake user with no DB identity (e.g., author_user()) requires no load
+        if ($user->contactXid <= 0) {
             $prow->_set_empty_contact_info($user);
             return;
         }
@@ -401,9 +403,7 @@ final class PaperContactInfo {
         // choose user set:
         // normally just this user; might be whole PC
         $user_set = [$user->contactXid => $user];
-        if ($user->contactXid > 0
-            && !$rev_tokens
-            && ($user->roles & Contact::ROLE_ANYPC) !== 0) {
+        if (($user->roles & Contact::ROLE_ANYPC) !== 0) {
             $viewer = Contact::$main_user;
             if ($viewer !== $user
                 && (!$viewer || $viewer->privChair || $viewer->contactXid === $prow->managerContactId)
@@ -421,17 +421,11 @@ final class PaperContactInfo {
         }
 
         // contact database
-        $prwhere = "contactId?a";
-        $qv = [];
-        if ($rev_tokens) {
-            $prwhere = "({$prwhere} or reviewToken?a)";
-            $qv[] = $rev_tokens;
-        }
         // two queries is marginally faster than one union query
         $mresult = Dbl::multi_qe($prow->conf->dblink, "select paperId, contactId, conflictType from PaperConflict where paperId?a and contactId?a;
-            select paperId, contactId, null, rflags, reviewNeedsSubmit, reviewRound from PaperReview where paperId?a and {$prwhere}",
+            select paperId, contactId, null, rflags, reviewNeedsSubmit, reviewRound from PaperReview where paperId?a and contactId?a",
             $row_set->paper_ids(), array_keys($user_set),
-            $row_set->paper_ids(), array_keys($user_set), ...$qv);
+            $row_set->paper_ids(), array_keys($user_set));
         while (($result = $mresult->next())) {
             while (($x = $result->fetch_row())) {
                 $pr = $row_set->get((int) $x[0]);
@@ -447,22 +441,21 @@ final class PaperContactInfo {
     }
 
     /** @param int $set0
-     *  @return PaperContactInfo */
-    function get_linked_rights($set0) {
+     * @param ?TokenScope $scope
+     * @return PaperContactInfo */
+    function get_linked_rights($set0, $scope) {
         $ci = $this;
-        while ($ci && ($ci->ciflags & self::CIFM_SET0) !== $set0) {
+        while ($ci) {
+            if (($ci->ciflags & self::CIFM_SET0) === $set0
+                && ($ci->scope === $scope || ($ci->ciflags & self::CIF_SET1) === 0)) {
+                return $ci;
+            }
             $ci = $ci->forced_rights_link;
         }
-        if (!$ci) {
-            $ci = clone $this;
-            $this->forced_rights_link = $ci;
-            $ci->vreviews_array = $ci->tag_perm_bits = $ci->viewable_tags = $ci->searchable_tags = null;
-            $ci->ciflags = $set0;
-            if (($this->ciflags & self::CIF_VIA_CAPABILITY) !== 0) {
-                // ensure we recompute reviewType/reviewRound/review_status
-                $ci->reviewType = $ci->reviewRound = $ci->review_status = 0;
-            }
-        }
+        $ci = clone $this;
+        $this->forced_rights_link = $ci;
+        $ci->vreviews_array = $ci->tag_perm_bits = $ci->viewable_tags = $ci->searchable_tags = null;
+        $ci->ciflags = $set0;
         return $ci;
     }
 }
@@ -1074,7 +1067,11 @@ class PaperInfo {
             $prow->set_outcome_sign();
             $prow->_row_set->add_paper($prow);
             if ($user !== null) {
-                $prow->myContactXid = $user->contactXid;
+                // `myReviewPermissions` covers reviews reached by review
+                // tokens, which are not facts about the account
+                if (!$user->review_tokens()) {
+                    $prow->myContactXid = $user->contactXid;
+                }
                 $prow->_rights_version = Contact::$rights_version;
             }
         }
@@ -1251,7 +1248,7 @@ class PaperInfo {
             if ($cid > 0) {
                 $ci->mark_conflict($this->conflict_type($cid));
             }
-            foreach ($this->reviews_by_user($cid, $user->review_tokens()) as $rrow) {
+            foreach ($this->reviews_by_user($cid) as $rrow) {
                 $ci->mark_review($rrow);
             }
             $this->_contact_info[$cid] = $ci;
@@ -1954,8 +1951,7 @@ class PaperInfo {
     function review_type($contact) {
         $this->check_rights_version();
         if (is_object($contact) && $contact->has_capability()) {
-            $ci = $this->optional_contact_info($contact);
-            return $ci ? $ci->reviewType : 0;
+            return $contact->__rights($this)->reviewType;
         }
         $cid = self::contact_to_cid($contact);
         if (array_key_exists($cid, $this->_contact_info)) {
@@ -1976,7 +1972,11 @@ class PaperInfo {
      * @param bool $require_accepted
      * @return bool */
     function has_active_reviewer($contact, $require_accepted = false) {
-        $ci = $this->optional_contact_info($contact);
+        if ($contact->has_capability()) {
+            $ci = $contact->__rights($this);
+        } else {
+            $ci = $this->optional_contact_info($contact);
+        }
         return $ci
             && $ci->reviewType > 0
             && $ci->review_status >= PaperContactInfo::CIRS_UNSUBMITTED

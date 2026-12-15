@@ -43,6 +43,30 @@ class ReviewAccept_Capability {
         return $tok && $tok->stored() ? $tok : null;
     }
 
+    /** Limit review-accept links for a review that has been removed, rather
+     * than declined, to one more day, and stop their use from extending them.
+     * @param Conf $conf
+     * @param int $rrowid */
+    static function limit_for_removed_review($conf, $rrowid) {
+        $t = Conf::$now + 86400;
+        $result = $conf->qe("select * from Capability where salt>=? and salt<? and capabilityType=? and reviewId=?",
+            "hcra{$rrowid}@", "hcra{$rrowid}~", TokenInfo::REVIEWACCEPT, $rrowid);
+        $toks = [];
+        while (($tok = TokenInfo::fetch($result, $conf, false, "TokenInfo"))) {
+            $toks[] = $tok;
+        }
+        Dbl::free($result);
+        foreach ($toks as $tok) {
+            if ($tok->timeInvalid === 0 || $tok->timeInvalid > $t) {
+                $tok->set_invalid_at($t);
+            }
+            if ($tok->timeExpires === 0 || $tok->timeExpires > $t) {
+                $tok->set_expires_at($t);
+            }
+            $tok->change_data("removed", true)->update();
+        }
+    }
+
     static function apply_review_acceptor(Contact $user, $uf) {
         $rrowid = (int) $uf->match_data[1];
         if (($tok = TokenInfo::find($uf->name, $user->conf))
@@ -66,10 +90,12 @@ class ReviewAccept_Capability {
                 $user->conf->qe("update Capability set timeInvalid=? where salt>=? and salt<? and salt!=? and (timeInvalid=0 or timeInvalid>?)",
                     Conf::$now, "hcra{$rrowid}@", "hcra{$rrowid}~", $uf->name, Conf::$now);
             }
-            $tok->update_use()
-                ->extend_validity(10368000) /* 120 days */
-                ->extend_expiry(15552000) /* 180 days */
-                ->update();
+            $tok->update_use();
+            if (!$tok->data("removed")) {
+                $tok->extend_validity(10368000) /* 120 days */
+                    ->extend_expiry(15552000); /* 180 days */
+            }
+            $tok->update();
             return;
         }
         // Token not found, but users often follow links after they expire.

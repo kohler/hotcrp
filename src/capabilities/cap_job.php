@@ -25,10 +25,10 @@ class Job_Token extends TokenInfo {
         if ($user->is_actas_user()) {
             $tok->set_input("actas", $user->email);
         }
-        if ($base->has_scope()) {
-            // a job requested through a scoped token runs with that scope,
-            // even in a separate process: see `job_user`
-            $tok->set_input("scope", TokenScope::unparse($base->scope()));
+        if (($s = TokenScope::unparse($base->scope())) !== "all") {
+            // a job requested through a narrow scope token runs with that
+            // scope, even in a separate process: see `job_user`
+            $tok->set_input("scope", $s);
         }
         return $tok;
     }
