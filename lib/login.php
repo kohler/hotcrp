@@ -201,17 +201,21 @@ class LoginHelper {
     }
 
     /** Potentially make the conference’s first user its administrator
-     * (only if no contactdb).
+     * (only if no contactdb and no existing admin). Ends setup phase.
      * @return bool */
     static private function check_setup_phase(Contact $user) {
-        if (!$user->conf->setting("setupPhase")) {
+        $conf = $user->conf;
+        if (!$conf->setting("setupPhase")) {
             return false;
         }
-        if (($created = !$user->conf->contactdb())) {
-            $user->ensure_account_here()->save_roles(Contact::ROLE_ADMIN, null);
+        $created = !$conf->contactdb()
+            && $conf->fetch_ivalue("select exists (select * from ContactInfo where roles!=0 and (roles&?)!=0) from dual", Contact::ROLE_ADMIN | Contact::ROLE_CHAIR) === 0;
+        if ($created) {
+            $u = $user->ensure_account_here();
+            $u->save_roles(($u->roles & Contact::ROLE_DBMASK) | Contact::ROLE_ADMIN, null);
             SiteURL_SettingParser::record_site_url($user);
         }
-        $user->conf->save_setting("setupPhase", null);
+        $conf->save_setting("setupPhase", null);
         return $created;
     }
 
