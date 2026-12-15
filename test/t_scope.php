@@ -879,6 +879,62 @@ class Scope_Tester {
         }
     }
 
+    function test_job_user_actas() {
+        // a job requested while acting as another user belongs to the base
+        // user, and runs as the acted-as user with act-as restrictions; a
+        // chair conflicted with a paper that has its own administrator cannot
+        // see that paper while acting as others
+        $root = $this->conf->root_user();
+        xassert_assign($root, "paper,action,user\n3,administrator,marina@poema.ru\n3,conflict,chair@_.com\n");
+        $jobs = [];
+        try {
+            foreach ([null, "paper:admin"] as $scope) {
+                $u = $this->conf->fresh_user_by_email("chair@_.com");
+                $u->set_scope($scope);
+                $au = $u->activate(TestQreq::get(["actas" => "marina@poema.ru"]), true);
+                xassert($au->is_actas_user());
+                xassert(!$au->can_view_paper($au->checked_paper_by_id(3)));
+
+                $tok = Job_Token::make($au, "Autoassign", ["-je"])
+                    ->set_input("assign_argv", ["-q=3", "-t=alladmin", "-a=clear", "-u=chair@_.com", "type=conflict"])
+                    ->insert();
+                $jobs[] = $tok->salt;
+                $tok = Job_Token::find($tok->salt, $this->conf);
+                xassert_eqq($tok->contactId, $this->u_chair->contactId);
+                $ju = $tok->job_user();
+                xassert_eqq($ju->email, "marina@poema.ru");
+                xassert($ju->is_actas_user());
+                xassert_eqq($ju->base_user()->email, "chair@_.com");
+                xassert_eqq(TokenScope::unparse($ju->scope()), $scope ?? "all");
+                xassert(!$ju->can_view_paper($ju->checked_paper_by_id(3)));
+                xassert(!$ju->allow_admin($ju->checked_paper_by_id(3)));
+
+                xassert_eqq($tok->run_live(), "done");
+                $tok = Job_Token::find($tok->salt, $this->conf);
+                xassert_eqq($tok->data("exit_status"), 1);
+                xassert($this->conf->checked_paper_by_id(3)->has_conflict($this->u_chair));
+            }
+
+            // a job whose user cannot act as others has no rights
+            $tok = Job_Token::make($this->conf->fresh_user_by_email("floyd@ee.lbl.gov"), "Autoassign", [])
+                ->set_input("actas", "marina@poema.ru");
+            xassert(!$tok->job_user()->has_email());
+        } finally {
+            $this->conf->qe("delete from Capability where salt?a", $jobs);
+            xassert_assign($root, "paper,action,user\n3,clearadministrator,marina@poema.ru\n3,clearconflict,chair@_.com\n");
+        }
+
+        // scope selectors stay evaluated as the base user
+        $u = $this->conf->fresh_user_by_email("chair@_.com");
+        $u->set_scope("read write?q=au:me");
+        $au = $u->activate(TestQreq::get(["actas" => "micke@cdt.luth.se"]), true);
+        xassert(!$au->scope_allows(TokenScope::S_SUB_WRITE, $au->checked_paper_by_id(2)));
+        $ju = Job_Token::make($au, "Autoassign", [])->job_user();
+        xassert_eqq($ju->email, "micke@cdt.luth.se");
+        xassert_eqq(TokenScope::unparse($ju->scope()), "read write?q=au%3Ame");
+        xassert(!$ju->scope_allows(TokenScope::S_SUB_WRITE, $ju->checked_paper_by_id(2)));
+    }
+
     function test_job_requires_account() {
         // a job made by the root user runs as root...
         $tok = Job_Token::make($this->conf->root_user(), "Autoassign", []);

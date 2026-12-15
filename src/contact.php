@@ -877,8 +877,15 @@ final class Contact extends ContactPermissions implements JsonSerializable {
         return -1;
     }
 
-    /** @return Contact */
-    private function actas_user($x) {
+    /** Return a Contact for this user acting as the user identified by `$x`
+     * (an email, a user ID, or `admin`), or `$this` if that’s not allowed.
+     * The returned Contact carries the act-as restrictions: it cannot see
+     * papers on which this user is walled off by another administrator, its
+     * base user is `$this`, and it has `$this`’s token scope (whose subset
+     * selectors continue to be evaluated as `$this`).
+     * @param string $x
+     * @return Contact */
+    function actas_user($x) {
         // translate to email
         if (ctype_digit($x) && ($uid = stoi($x)) > 0) {
             $acct = $this->conf->user_by_id($uid);
@@ -918,7 +925,12 @@ final class Contact extends ContactPermissions implements JsonSerializable {
             Dbl::free($result);
         }
 
-        // otherwise ok
+        $u->_activated |= self::ACTIVATED_YES
+            | self::ACTIVATED_ACTAS
+            | ($this->_activated & self::ACTIVATED_TOKEN);
+        $u->_admin_base_user = $this;
+        $u->_hoturl_defaults["actas"] = $u->email;
+        $u->set_scope($this->_scope);
         return $u;
     }
 
@@ -944,13 +956,6 @@ final class Contact extends ContactPermissions implements JsonSerializable {
             $actasuser = $this->actas_user($actas);
             if ($actasuser !== $this) {
                 $qreq->set_gsession("last_actas", $actasuser->email);
-                $actasuser->_activated |= self::ACTIVATED_ACTAS
-                    | ($this->_activated & self::ACTIVATED_TOKEN);
-                $actasuser->_admin_base_user = $this;
-                $actasuser->_hoturl_defaults["actas"] = $actasuser->email;
-                // token scope bounds the whole request; its subset
-                // selectors continue to be evaluated as `$this`
-                $actasuser->set_scope($this->_scope);
                 return $actasuser->activate($qreq, true, $userindex);
             }
         }

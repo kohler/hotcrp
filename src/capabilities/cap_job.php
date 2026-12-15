@@ -16,13 +16,19 @@ class Job_Token extends TokenInfo {
             ->set_invalid_in(86400)
             ->set_expires_in(86400)
             ->set_input(["batch_class" => $batch_class, "argv" => $argv]);
-        if (!$user->is_root_user()) {
-            $tok->set_user_from($user, false);
+        // a job requested while acting as another user belongs to the base
+        // user, and acts as that user again when it runs: see `job_user`
+        $base = $user->base_user();
+        if (!$base->is_root_user()) {
+            $tok->set_user_from($base, false);
         }
-        if ($user->has_scope()) {
+        if ($user->is_actas_user()) {
+            $tok->set_input("actas", $user->email);
+        }
+        if ($base->has_scope()) {
             // a job requested through a scoped token runs with that scope,
             // even in a separate process: see `job_user`
-            $tok->set_input("scope", TokenScope::unparse($user->scope()));
+            $tok->set_input("scope", TokenScope::unparse($base->scope()));
         }
         return $tok;
     }
@@ -30,20 +36,30 @@ class Job_Token extends TokenInfo {
     /** @return Contact
      *
      * Return the user on whose behalf this job runs: the job’s user, with
-     * the token scope (if any) under which the job was requested, or the
-     * root user if the job has no user. A scoped job loads a fresh Contact,
-     * since installing the scope on a shared, cached user would leak it. */
+     * the token scope (if any) under which the job was requested, acting as
+     * the requested user (if any); or the root user if the job has no user.
+     * A scoped or act-as job loads a fresh Contact, since installing the
+     * scope or act-as state on a shared, cached user would leak it. If the
+     * job’s user can no longer act as the requested user, the job runs with
+     * no rights. */
     function job_user() {
         if ($this->contactId <= 0) {
             return $this->conf->root_user();
         }
         $scope = $this->input("scope");
-        if (!is_string($scope) || $scope === "") {
+        $actas = $this->input("actas");
+        if ((!is_string($scope) || $scope === "") && $actas === null) {
             return $this->conf->user_by_id($this->contactId) ?? Contact::make($this->conf);
         }
         $u = $this->conf->fresh_user_by_id($this->contactId) ?? Contact::make($this->conf);
-        $u->set_scope($scope);
-        return $u;
+        if (is_string($scope) && $scope !== "") {
+            $u->set_scope($scope);
+        }
+        if ($actas === null) {
+            return $u;
+        }
+        $au = is_string($actas) && $actas !== "" ? $u->actas_user($actas) : $u;
+        return $au !== $u ? $au : Contact::make($this->conf);
     }
 
     /** @param string $token
