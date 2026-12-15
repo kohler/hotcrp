@@ -561,6 +561,7 @@ class OAuth_Page {
             $user->save_roles($user->roles, $this->conf->root_user());
             $user->save_prop();
         }
+        $firstuser = LoginHelper::check_setup_phase($user);
 
         $qs = $this->qreq->qsession();
         $qs->open_new_sid();  // prevent session fixation
@@ -577,7 +578,12 @@ class OAuth_Page {
         }
         $use->store($this->qreq);
         $this->success = true;
-        return $tok->data("quiet") ? [] : [MessageItem::success("<0>Signed in")];
+        if ($tok->data("quiet")) {
+            return [];
+        } else if ($firstuser) {
+            return [MessageItem::success("<0>Signed in"), MessageItem::inform("<0>As the first user, you have been assigned system administrator privilege.")];
+        }
+        return [MessageItem::success("<0>Signed in")];
     }
 
     private function resolve($ml) {

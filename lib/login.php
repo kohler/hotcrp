@@ -203,7 +203,7 @@ class LoginHelper {
     /** Potentially make the conference’s first user its administrator
      * (only if no contactdb and no existing admin). Ends setup phase.
      * @return bool */
-    static private function check_setup_phase(Contact $user) {
+    static function check_setup_phase(Contact $user) {
         $conf = $user->conf;
         if (!$conf->setting("setupPhase")) {
             return false;

@@ -4063,6 +4063,46 @@ class Authorize_Tester {
         }
     }
 
+    /** OAuth sign-in ends the setup phase. The first user becomes
+     * administrator if no account has chair or administrator privilege. */
+    function test_oauth_signin_ends_setup_phase() {
+        $conf = $this->conf;
+        $late = "setup-late@hotcrp-oauth.org";
+        $first = "setup-first@hotcrp-oauth.org";
+        $mask = Contact::ROLE_ADMIN | Contact::ROLE_CHAIR;
+        $roles = [];
+        try {
+            $this->set_test_oauth_provider();
+
+            // a site with a chair: no promotion
+            $conf->save_setting("setupPhase", 1);
+            [$ok] = $this->oauth_signin($late, [], null);
+            xassert($ok);
+            xassert_eqq($conf->fresh_user_by_email($late)->roles, 0);
+            xassert(!$conf->setting("setupPhase"));
+
+            // a site with no administrator: the first user is promoted
+            $roles = Dbl::fetch_iimap($conf->dblink, "select contactId, roles from ContactInfo where roles!=0 and (roles&?)!=0", $mask);
+            $conf->qe("update ContactInfo set roles=roles&~? where roles!=0 and (roles&?)!=0", $mask, $mask);
+            $conf->invalidate_caches("users");
+            $conf->save_setting("setupPhase", 1);
+            [$ok] = $this->oauth_signin($first, [], null);
+            xassert($ok);
+            $u = $conf->fresh_user_by_email($first);
+            xassert_eqq($u->privChair, !$conf->contactdb());
+            xassert(!$conf->setting("setupPhase"));
+        } finally {
+            foreach ($roles as $cid => $r) {
+                $conf->qe("update ContactInfo set roles=? where contactId=?", $r, $cid);
+            }
+            $conf->save_setting("setupPhase", null);
+            $conf->set_opt("oAuthProviders", null);
+            $conf->refresh_settings();
+            $conf->qe("delete from ContactInfo where email?a", [$late, $first]);
+            $conf->invalidate_caches("users");
+        }
+    }
+
     /** With several providers configured, each sign-in button uses its own. */
     function test_oauth_provider_by_name() {
         $mk = function ($name, $host) {
