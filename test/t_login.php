@@ -434,15 +434,14 @@ class Login_Tester {
         xassert_str_contains(urldecode($info["redirect"]), "redirect=paper/1");
     }
 
-    function test_forgot_urlencoded_email() {
-        // A still-urlencoded `email` is decoded before lookup. Whitespace
-        // the decoding introduces must not make the lookup miss an existing
-        // account, or request-supplied names would replace the stored ones
-        // on the password reset mail.
+    function test_forgot_untrimmed_email() {
+        // Whitespace around `email` doesn’t make the lookup miss an existing
+        // account; request-supplied names don’t replace the stored ones on
+        // the password reset mail.
         $this->conf->invalidate_caches("users");
         $user = Contact::make($this->conf);
         $qreq = TestQreq::post([
-            "email" => "marina%40poema.ru%20",
+            "email" => " marina@poema.ru\u{A0}\n",
             "firstName" => "Eve",
             "lastName" => "” <evil@_.com>, “Marina"
         ])->set_user($user)->set_page("forgotpassword");
@@ -817,6 +816,36 @@ class Login_Tester {
         }
         $info = LoginHelper::check_external_login($this->conf->checked_user_by_email("chair@_.com"));
         xassert_eqq($info["ok"], true);
+    }
+
+    /** Under HTTP authentication, the web server authenticated the username
+     * as given, so sign-in looks up exactly that username: it is not
+     * trimmed into another account's. No sign-in URL-decodes usernames. */
+    function test_htauth_keeps_authenticated_username() {
+        $old_login_type = $this->conf->opt("loginType");
+        $this->conf->set_opt("loginType", "htauth");
+        $this->conf->set_opt("disableNewUsers", true);
+        $info = LoginHelper::login_info($this->conf, TestQreq::post(["email" => "chair@_.com"]));
+        xassert_eqq($info["ok"], true);
+        xassert_eqq($info["user"]->email, "chair@_.com");
+        foreach (["chair%40_.com", "%63hair%40_.com", "chair@_.com\x7F", "chair@_.com ", "\nchair@_.com", "\u{A0}chair@_.com", " \u{FEFF}chair@_.com"] as $email) {
+            $qreq = TestQreq::post(["email" => $email]);
+            $info = LoginHelper::login_info($this->conf, $qreq);
+            xassert_eqq($info["ok"], false);
+            xassert_eqq($qreq->email, $email);
+        }
+        $this->conf->set_opt("disableNewUsers", null);
+        $this->conf->set_opt("loginType", $old_login_type);
+
+        // password sign-in trims the email but doesn’t URL-decode it
+        $qreq = TestQreq::post(["email" => " chair%40_.com\n", "password" => "nope"]);
+        $info = LoginHelper::login_info($this->conf, $qreq);
+        xassert_eqq($info["ok"], false);
+        xassert_eqq($qreq->email, "chair%40_.com");
+        $qreq = TestQreq::post(["email" => " chair@_.com\n", "password" => "nope"]);
+        $info = LoginHelper::login_info($this->conf, $qreq);
+        xassert_eqq($info["ok"], false);
+        xassert_eqq($qreq->email, "chair@_.com");
     }
 
     function test_setup_phase_requires_no_cdb() {

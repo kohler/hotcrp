@@ -55,20 +55,18 @@ class LoginHelper {
         }
     }
 
-    /** @param ?list<string> $keys
-     * @return array{ok:true,user:Contact}|array{ok:false} */
-    static private function user_lookup(Conf $conf, Qrequest $qreq, $keys = null) {
-        // Look up the account information
-        // to determine if the user is registered
+    /** Trim the requested email. */
+    static private function clean_email(Qrequest $qreq) {
         if (isset($qreq->email)) {
-            if (strpos($qreq->email, "@") === false
-                && strpos($qreq->email, "%40") !== false) {
-                foreach ($qreq->keys() as $k) {
-                    $qreq->set_b($k, rawurldecode($qreq->get_b($k)));
-                }
-            }
             $qreq->email = simplify_whitespace($qreq->email);
         }
+    }
+
+    /** Look up the account for `$qreq->email`. Under external login, the
+     * account must be the one named by the authenticated username.
+     * @param ?list<string> $keys
+     * @return array{ok:true,user:Contact}|array{ok:false} */
+    static private function user_lookup(Conf $conf, Qrequest $qreq, $keys = null) {
         if (!isset($qreq->email) || $qreq->email === "") {
             return ["ok" => false, "email" => true, "noemail" => true];
         }
@@ -93,6 +91,10 @@ class LoginHelper {
                 $u->import_prop($cdbu, $cdbu->is_placeholder() ? 2 : 0);
             }
         }
+        if ($conf->external_login()
+            && strcasecmp($u->email, $qreq->email) !== 0) {
+            return ["ok" => false, "email" => true, "invalidemail" => true];
+        }
         return ["ok" => true, "user" => $u];
     }
 
@@ -100,11 +102,20 @@ class LoginHelper {
     static function login_info(Conf $conf, Qrequest $qreq) {
         assert($qreq->valid_post());
 
+        $lt = $conf->login_type();
+        if ($lt === "none" || $lt === "oauth") {
+            return ["ok" => false, "nologin" => true];
+        }
+
+        // The web server has already authenticated an htauth username, so
+        // it is used as is
+        if ($lt !== "htauth") {
+            self::clean_email($qreq);
+        }
+
         // LDAP login precedes validation (to set $qreq components)
-        if (($lt = $conf->login_type()) === "ldap") {
+        if ($lt === "ldap") {
             $info = LdapLogin::ldap_login_info($conf, $qreq);
-        } else if ($lt === "none" || $lt === "oauth") {
-            $info = ["ok" => false, "nologin" => true];
         } else {
             $info = ["ok" => true];
         }
@@ -248,6 +259,7 @@ class LoginHelper {
         assert(!$conf->external_login() && $conf->allow_user_self_register());
         assert($qreq->valid_post());
 
+        self::clean_email($qreq);
         $info = self::user_lookup($conf, $qreq);
         if (!$info["ok"]) {
             return $info;
@@ -296,6 +308,7 @@ class LoginHelper {
         }
 
         // take nothing but the email from the request
+        self::clean_email($qreq);
         $info = self::user_lookup($conf, $qreq, ["email"]);
         if (!$info["ok"]) {
             return $info;
