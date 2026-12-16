@@ -470,10 +470,10 @@ class Developer_UserInfo {
         if ($us->conf->contactdb()) {
             $us->print_field("bearer_token/new/sites", "Site availability",
                 Ht::select("bearer_token/new/sites", [
-                    "all" => "All sites",
-                    "here" => "This site only"
-                ], $us->qreq["bearer_token/new/sites"] ?? "all", [
-                    "id" => "bearer_token/new/sites", "data-default-value" => "all"
+                    "here" => "This site only",
+                    "all" => "All sites"
+                ], $us->qreq["bearer_token/new/sites"] ?? "here", [
+                    "id" => "bearer_token/new/sites", "data-default-value" => "here"
                 ]));
         }
 
@@ -483,7 +483,7 @@ class Developer_UserInfo {
                 "size" => 30, "id" => "bearer_token/new/scope",
                 "data-default-value" => $default_scope,
                 "placeholder" => "all"
-            ]) . '<div class="f-d">What rights should this token have?<br>Examples: ‘read’, ‘read paper:write’, ‘review:admin#10’, ‘submission:write?q=dec:no’</div>');
+            ]) . '<div class="f-d">What rights should this token have?<br>Examples: ‘read’, ‘read paper:write’, ‘submission:write?q=dec:no’, ‘review:admin#10’</div>');
 
         $us->cs()->print_end_section();
     }

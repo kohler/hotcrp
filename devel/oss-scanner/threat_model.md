@@ -62,7 +62,9 @@ Other principals:
   Profile page) are associated with a user and carry a **scope**. A token must
   never exceed its scope (e.g., a `submission:read` token must not write, a
   `read#2` token must not see paper #3), **even when the token belongs to a
-  chair**.
+  chair**. An `hcT_…` token is available on all sites sharing the contact
+  database; its scope is evaluated separately at each site, so a selector such as
+  `#2`, `#tag`, or `?q=…` applies independently to each site’s own submissions.
 - **Capability link holders.** Links mailed to users, such as review-accept
   links, author-view links, and review tokens, grant access without (or in
   addition to) an account (`src/capabilities/`, `src/tokeninfo.php`). A link
