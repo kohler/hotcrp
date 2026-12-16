@@ -6014,7 +6014,7 @@ final class Contact extends ContactPermissions implements JsonSerializable {
             || $this->conf->time_review_open();
         if (!$rights->scope_allows(TS::S_CMT_WRITE)
             || (!$time
-                && !$rights->is_admin())
+                && !$rights->can_manage_comments())
             || ($prow->outcome_sign < 0
                 && $rights->is_author()
                 && $rights->can_view_decision()
@@ -6022,10 +6022,11 @@ final class Contact extends ContactPermissions implements JsonSerializable {
             return 0;
         }
         $ctype = 0;
-        if ($rights->is_admin()
+        if ($rights->can_manage_comments()
             || (($prow->timeSubmitted > 0
                  || $rights->review_status > 0)
-                && ($rights->is_reviewer()
+                && ($rights->is_admin()
+                    || $rights->is_reviewer()
                     || $prow->leadContactId === $this->contactXid
                     || $prow->shepherdContactId === $this->contactXid))) {
             // administrator, assigned reviewer, lead, shepherd:
@@ -6100,6 +6101,21 @@ final class Contact extends ContactPermissions implements JsonSerializable {
         return $ctype;
     }
 
+    /** Return true if `$canfunc`, which is false, would be true with
+     * `comment:admin` scope.
+     * @param callable():bool $canfunc
+     * @return bool */
+    private function needs_comment_admin_scope(PaperContactInfo $rights, $canfunc) {
+        if (!$rights->allow_admin()
+            || $rights->scope_allows(TS::S_CMT_ADMIN)) {
+            return false;
+        }
+        $overrides = $this->add_overrides(self::OVERRIDE_SCOPE);
+        $can = $canfunc();
+        $this->set_overrides($overrides);
+        return $can;
+    }
+
     /** @param ?int $newctype
      * @return bool */
     function can_edit_comment(PaperInfo $prow, CommentInfo $crow, $newctype = null) {
@@ -6108,7 +6124,7 @@ final class Contact extends ContactPermissions implements JsonSerializable {
         }
         $rights = $this->rights($prow);
         if ($crow->commentId !== 0
-            && !$rights->allow_admin()
+            && !$rights->allow_manage_comments()
             && !$this->is_my_comment($prow, $crow)
             && (!$rights->is_author()
                 || ($crow->commentType & CommentInfo::CT_BYAUTHOR) === 0)) {
@@ -6117,7 +6133,7 @@ final class Contact extends ContactPermissions implements JsonSerializable {
         }
         if ($crow->commentId !== 0
             && ($crow->commentType & CommentInfo::CT_FROZEN) !== 0
-            && !$rights->is_admin()) {
+            && !$rights->can_manage_comments()) {
             // cannot edit frozen comment
             return false;
         }
@@ -6145,10 +6161,13 @@ final class Contact extends ContactPermissions implements JsonSerializable {
         if (!$rights->scope_allows(TS::S_CMT_WRITE)) {
             return $this->scope_failure_reason($prow, TS::S_CMT_WRITE,
                 fn () => $this->perm_edit_comment($prow, $crow, $newctype));
+        } else if ($this->needs_comment_admin_scope($rights,
+                       fn () => $this->can_edit_comment($prow, $crow, $newctype))) {
+            return $prow->failure_reason(["scope" => TS::S_CMT_ADMIN]);
         }
         $whyNot = $prow->failure_reason();
         if ($crow->commentId !== 0
-            && !$rights->allow_admin()
+            && !$rights->allow_manage_comments()
             && !$this->is_my_comment($prow, $crow)
             && (!$rights->is_author()
                 || ($crow->commentType & CommentInfo::CT_BYAUTHOR) === 0)) {
@@ -6190,7 +6209,7 @@ final class Contact extends ContactPermissions implements JsonSerializable {
         if (!$rights->scope_allows(TS::S_CMT_WRITE)) {
             return false;
         }
-        return ($rights->is_admin()
+        return ($rights->can_manage_comments()
                 || ($rights->is_author()
                     && $rrd->time_allowed(true)
                     && ($crow->commentType & CommentInfo::CT_FROZEN) === 0))
@@ -6206,6 +6225,9 @@ final class Contact extends ContactPermissions implements JsonSerializable {
         if (!$rights->scope_allows(TS::S_CMT_WRITE)) {
             return $this->scope_failure_reason($prow, TS::S_CMT_WRITE,
                 fn () => $this->perm_edit_response($prow, $crow));
+        } else if ($this->needs_comment_admin_scope($rights,
+                       fn () => $this->can_edit_response($prow, $crow))) {
+            return $prow->failure_reason(["scope" => TS::S_CMT_ADMIN]);
         }
         $whyNot = $prow->failure_reason();
         if (!$rights->allow_admin()

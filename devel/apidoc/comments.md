@@ -117,6 +117,11 @@ Changing a comment’s attachments requires `document:write` scope as well as
 deleting a comment that has attachments. Edits that leave the attachments
 unchanged need only `comment:write`.
 
+Administrator privilege requires `comment:admin` scope. This covers editing or
+deleting a comment the caller did not write, editing a frozen comment, writing
+a response on the authors’ behalf, and commenting while commenting is closed
+or on an unsubmitted submission.
+
 The API also supports form upload using the parameter conventions of the HotCRP
 web application (such as a `text` parameter for the comment body). These
 conventions are subject to change, and third-party applications should prefer

@@ -2936,6 +2936,87 @@ class Comments_Tester {
         MailChecker::clear();
     }
 
+    // Administrator privilege over comments -- editing or deleting someone
+    // else's comment, writing the authors' response, commenting while
+    // commenting is closed or on a withdrawn paper -- requires `comment:admin`
+    // scope. A chair's `comment:write` or `write` token gets none of it, but
+    // still writes the chair's own comments.
+    function test_comment_admin_needs_admin_scope() {
+        $paper1 = $this->conf->checked_paper_by_id(1);
+        $orig_rev_open = $this->conf->setting("rev_open");
+        $this->conf->save_refresh_setting("rev_open", 1);
+        xassert(!$this->conf->setting("cmt_always"));
+        xassert(!$paper1->has_author($this->u_chair));
+
+        $j = call_api("=comment", $this->u_mgbaker, ["c" => "new", "text" => "Baker’s", "visibility" => "pc"], $paper1);
+        xassert($j->ok);
+        $cid = (string) $j->comment->cid;
+
+        foreach (["comment:write", "write"] as $scope) {
+            $this->u_chair->set_scope($scope);
+            foreach ([["c" => $cid, "text" => "Chair’s"],
+                      ["c" => $cid, "delete" => 1],
+                      ["response" => "1", "text" => "Chair’s", "dry_run" => 1]] as $args) {
+                $j = call_api("=comment", $this->u_chair, $args, $paper1);
+                xassert(!$j->ok);
+                xassert_str_contains($j->message_list[0]->message ?? "", "comment:admin");
+            }
+        }
+        $crows = $paper1->fetch_comments("commentId={$cid}");
+        xassert_eqq($crows ? $crows[0]->raw_content() : null, "Baker’s");
+
+        // a user `comment:admin` wouldn’t help is not told to get it
+        $user_estrin = $this->conf->checked_user_by_email("estrin@usc.edu");
+        xassert(!$user_estrin->allow_admin($paper1));
+        $user_estrin->set_scope("comment:write");
+        $j = call_api("=comment", $user_estrin, ["c" => $cid, "text" => "Estrin’s"], $paper1);
+        xassert(!$j->ok);
+        xassert(strpos($j->message_list[0]->message ?? "", "comment:admin") === false);
+        $user_estrin->set_scope();
+
+        // the chair’s own comments need only `comment:write`...
+        $this->u_chair->set_scope("comment:write");
+        $j = call_api("=comment", $this->u_chair, ["c" => "new", "text" => "Mine"], $paper1);
+        xassert($j->ok);
+        $mycid = (string) $j->comment->cid;
+        $j = call_api("=comment", $this->u_chair, ["c" => $mycid, "text" => "Still mine"], $paper1);
+        xassert($j->ok);
+
+        // ...on a submitted paper, while commenting is open
+        xassert_assign($this->conf->root_user(), "paper,action,notify\n3,withdraw,no\n");
+        $paper3 = $this->conf->checked_paper_by_id(3);
+        $j = call_api("=comment", $this->u_chair, ["c" => "new", "text" => "Withdrawn", "dry_run" => 1], $paper3);
+        xassert(!$j->ok);
+        xassert_str_contains($j->message_list[0]->message ?? "", "comment:admin");
+        $this->conf->save_refresh_setting("rev_open", null);
+        $j = call_api("=comment", $this->u_chair, ["c" => "new", "text" => "Late", "dry_run" => 1], $paper1);
+        xassert(!$j->ok);
+        xassert_str_contains($j->message_list[0]->message ?? "", "comment:admin");
+
+        // `comment:admin` allows all of it
+        $this->u_chair->set_scope("comment:admin");
+        $j = call_api("=comment", $this->u_chair, ["c" => "new", "text" => "Withdrawn", "dry_run" => 1], $paper3);
+        xassert($j->ok);
+        $j = call_api("=comment", $this->u_chair, ["c" => "new", "text" => "Late", "dry_run" => 1], $paper1);
+        xassert($j->ok);
+        $j = call_api("=comment", $this->u_chair, ["response" => "1", "text" => "Chair’s", "dry_run" => 1], $paper1);
+        xassert($j->ok);
+        $j = call_api("=comment", $this->u_chair, ["c" => $cid, "text" => "Chair’s"], $paper1);
+        xassert($j->ok);
+        $crows = $paper1->fetch_comments("commentId={$cid}");
+        xassert_eqq($crows ? $crows[0]->raw_content() : null, "Chair’s");
+        xassert_eqq($crows ? $crows[0]->contactId : null, $this->u_mgbaker->contactId);
+        $j = call_api("=comment", $this->u_chair, ["c" => $cid, "delete" => 1], $paper1);
+        xassert($j->ok);
+        xassert_eqq($paper1->fetch_comments("commentId={$cid}"), []);
+        $this->u_chair->set_scope();
+
+        xassert_assign($this->conf->root_user(), "paper,action\n3,revive\n");
+        $this->conf->save_refresh_setting("rev_open", $orig_rev_open);
+        $this->conf->qe("delete from PaperComment where paperId=1");
+        MailChecker::clear();
+    }
+
     // An author's attachment is how the paper itself reaches reviewers, so a
     // response or author comment answers to the submission PDF's permission as
     // well as to document scope. A reviewer's attachment does not: that file is

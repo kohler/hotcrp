@@ -295,6 +295,18 @@ final class PaperContactInfo {
     }
 
     /** @return bool */
+    function allow_manage_comments() {
+        return ($this->ciflags & self::CIF_ALLOW_ADMIN) !== 0
+            && ($this->scope_bits & TS::S_CMT_ADMIN) !== 0;
+    }
+
+    /** @return bool */
+    function can_manage_comments() {
+        return ($this->ciflags & self::CIF_IS_ADMIN) !== 0
+            && ($this->scope_bits & TS::S_CMT_ADMIN) !== 0;
+    }
+
+    /** @return bool */
     function allow_pc_broad() {
         return ($this->ciflags & self::CIF_ALLOW_PC_BROAD) !== 0;
     }
