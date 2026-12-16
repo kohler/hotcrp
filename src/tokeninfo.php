@@ -78,6 +78,12 @@ class TokenInfo {
     private $_joutputData;
     /** @var int */
     private $_changes;
+    /** @var ?int */
+    private $_cas_timeInvalid;
+    /** @var ?int */
+    private $_cas_timeExpires;
+    /** @var ?int */
+    private $_useCount_incr;
 
     const SALT_PREFIX = "hc";
     const SALT_MIN_LENGTH = 12;
@@ -98,9 +104,11 @@ class TokenInfo {
     const OAUTHCLIENT = 13;
 
     const CHF_UID = 1;
-    const CHF_TIMES = 2;
+    const CHF_INVALID = 2;
     const CHF_DATA = 4;
     const CHF_OUTPUT = 8;
+    const CHF_EXPIRES = 16;
+    const CHF_USE_INCR = 32;
 
     /** @param ?int $capabilityType */
     function __construct(Conf $conf, $capabilityType = null) {
@@ -222,7 +230,8 @@ class TokenInfo {
     final function set_invalid_at($t) {
         if ($t !== $this->timeInvalid) {
             $this->timeInvalid = $t;
-            $this->_changes |= self::CHF_TIMES;
+            $this->_cas_timeInvalid = null;
+            $this->_changes |= self::CHF_INVALID;
         }
         return $this;
     }
@@ -248,11 +257,18 @@ class TokenInfo {
         return $this;
     }
 
-    /** @param int $seconds
-     * @return $this */
+    /** Move the invalid time later. On a stored token, `update()` applies
+     * the extension only if the stored invalid time is still the one loaded.
+     * @param int $seconds
+     * @return $this
+     * @suppress PhanAccessReadOnlyProperty */
     final function extend_validity($seconds) {
         if ($this->timeInvalid > 0 && $this->timeInvalid < Conf::$now + $seconds) {
-            $this->set_invalid_at(Conf::$now + $seconds);
+            if ($this->stored() && ($this->_changes & self::CHF_INVALID) === 0) {
+                $this->_cas_timeInvalid = $this->timeInvalid;
+            }
+            $this->timeInvalid = Conf::$now + $seconds;
+            $this->_changes |= self::CHF_INVALID;
         }
         return $this;
     }
@@ -263,7 +279,8 @@ class TokenInfo {
     final function set_expires_at($t) {
         if ($t !== $this->timeExpires) {
             $this->timeExpires = $t;
-            $this->_changes |= self::CHF_TIMES;
+            $this->_cas_timeExpires = null;
+            $this->_changes |= self::CHF_EXPIRES;
         }
         return $this;
     }
@@ -281,11 +298,18 @@ class TokenInfo {
         return $this->set_expires_in($seconds);
     }
 
-    /** @param int $seconds
-     * @return $this */
+    /** Move the expiration time later. On a stored token, `update()` applies
+     * the extension only if the stored expiration time is still the one loaded.
+     * @param int $seconds
+     * @return $this
+     * @suppress PhanAccessReadOnlyProperty */
     final function extend_expiry($seconds) {
         if ($this->timeExpires > 0 && $this->timeExpires < Conf::$now + $seconds) {
-            $this->set_expires_at(Conf::$now + $seconds);
+            if ($this->stored() && ($this->_changes & self::CHF_EXPIRES) === 0) {
+                $this->_cas_timeExpires = $this->timeExpires;
+            }
+            $this->timeExpires = Conf::$now + $seconds;
+            $this->_changes |= self::CHF_EXPIRES;
         }
         return $this;
     }
@@ -300,7 +324,7 @@ class TokenInfo {
 
     /** @param bool $is_cdb
      * @suppress PhanAccessReadOnlyProperty */
-    function incorporate(Conf $conf, $is_cdb) {
+    private function incorporate(Conf $conf, $is_cdb) {
         $this->conf = $conf;
         $this->is_cdb = $is_cdb;
         $this->capabilityType = (int) $this->capabilityType;
@@ -485,7 +509,9 @@ class TokenInfo {
         $need_salt = !$this->salt;
         assert(!$need_salt || $this->_token_pattern);
         $changes = $this->_changes;
+        $useCount_incr = $this->_useCount_incr;
         $this->_changes = 0;
+        $this->_useCount_incr = null;
 
         $qf = "";
         $qv = [
@@ -545,6 +571,7 @@ class TokenInfo {
             $this->salt = null;
         }
         $this->_changes = $changes;
+        $this->_useCount_incr = $useCount_incr;
         return $this;
     }
 
@@ -595,7 +622,8 @@ class TokenInfo {
         if ($within_sec === null || $this->timeUsed + $within_sec <= Conf::$now) {
             $this->timeUsed = Conf::$now;
             ++$this->useCount;
-            $this->_changes |= self::CHF_TIMES;
+            $this->_useCount_incr = ($this->_useCount_incr ?? 0) + 1;
+            $this->_changes |= self::CHF_USE_INCR;
         }
         return $this;
     }
@@ -663,7 +691,7 @@ class TokenInfo {
     /** @return bool */
     final function update() {
         assert($this->capabilityType > 0 && !!$this->salt);
-        if (($this->_changes ?? 0) === 0) {
+        if (!$this->need_update()) {
             return false;
         }
         $qf = $qv = [];
@@ -671,9 +699,17 @@ class TokenInfo {
             $qf[] = "contactId=?";
             $qv[] = $this->contactId;
         }
-        if (($this->_changes & self::CHF_TIMES) !== 0) {
-            array_push($qf, "timeUsed=?", "useCount=?", "timeInvalid=?", "timeExpires=?");
-            array_push($qv, $this->timeUsed, $this->useCount, $this->timeInvalid, $this->timeExpires);
+        // Use and validity are written separately, so a request that loaded
+        // the token before a concurrent revocation cannot restore validity.
+        if (($this->_changes & self::CHF_USE_INCR) !== 0) {
+            array_push($qf, "timeUsed=greatest(timeUsed,?)", "useCount=useCount+?");
+            array_push($qv, $this->timeUsed, $this->_useCount_incr);
+        }
+        if (($this->_changes & self::CHF_INVALID) !== 0) {
+            self::push_time_update($qf, $qv, "timeInvalid", $this->timeInvalid, $this->_cas_timeInvalid);
+        }
+        if (($this->_changes & self::CHF_EXPIRES) !== 0) {
+            self::push_time_update($qf, $qv, "timeExpires", $this->timeExpires, $this->_cas_timeExpires);
         }
         if (($this->_changes & self::CHF_DATA) !== 0) {
             array_push($qf, "`data`=?", "dataOverflow=?");
@@ -693,7 +729,23 @@ class TokenInfo {
             return false;
         }
         $this->_changes = 0;
+        $this->_cas_timeInvalid = $this->_cas_timeExpires = $this->_useCount_incr = null;
         return true;
+    }
+
+    /** @param list<string> &$qf
+     * @param list<mixed> &$qv
+     * @param string $column
+     * @param int $value
+     * @param ?int $cas */
+    static private function push_time_update(&$qf, &$qv, $column, $value, $cas) {
+        if ($cas === null) {
+            $qf[] = "{$column}=?";
+            $qv[] = $value;
+        } else {
+            $qf[] = "{$column}=if({$column}=?,?,{$column})";
+            array_push($qv, $cas, $value);
+        }
     }
 
     final function delete() {

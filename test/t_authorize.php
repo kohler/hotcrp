@@ -4233,6 +4233,80 @@ class Authorize_Tester {
         $tok->delete();
     }
 
+    /** Recording a use doesn't write validity, so a request that loaded a
+     * token before its owner revoked it leaves the revocation in place. */
+    function test_token_use_keeps_revocation() {
+        $tok = (new TokenInfo($this->conf, TokenInfo::BEARER))
+            ->set_token_pattern("hct_[30]")
+            ->set_invalid_in(30 * 86400)
+            ->set_expires_in(37 * 86400)
+            ->insert();
+        xassert(!!$tok->salt);
+        $t1 = TokenInfo::find($tok->salt, $this->conf);
+        $t2 = TokenInfo::find($tok->salt, $this->conf);
+        xassert($t1->is_active(TokenInfo::BEARER));
+        $t2->set_invalid()
+            ->set_expires_in(Authorization_Token::BEARER_RETENTION)
+            ->update();
+        $t1->update_use(86400)->update();
+        $t3 = TokenInfo::find($tok->salt, $this->conf);
+        xassert(!$t3->is_active());
+        xassert_eqq($t3->timeInvalid, Conf::$now - 1);
+        xassert_eqq($t3->timeExpires, Conf::$now + Authorization_Token::BEARER_RETENTION);
+        xassert_eqq($t3->timeUsed, Conf::$now);
+        xassert_eqq($t3->useCount, 1);
+        // changing validity doesn't write a stale use count
+        $tok->set_invalid()->update();
+        xassert_eqq(TokenInfo::find($tok->salt, $this->conf)->useCount, 1);
+        $tok->delete();
+    }
+
+    /** `extend_validity` and `extend_expiry` apply only if the stored times
+     * are the ones loaded; explicit settings always apply. */
+    function test_token_extension_is_compare_and_swap() {
+        $tok = (new TokenInfo($this->conf, TokenInfo::REVIEWACCEPT))
+            ->set_token_pattern("hcra999999[16]")
+            ->set_invalid_in(45 * 86400)
+            ->set_expires_in(60 * 86400)
+            ->insert();
+        xassert(!!$tok->salt);
+
+        // uncontended extension
+        $t1 = TokenInfo::find($tok->salt, $this->conf);
+        $t1->extend_validity(120 * 86400)->extend_expiry(180 * 86400)->update();
+        $t3 = TokenInfo::find($tok->salt, $this->conf);
+        xassert_eqq($t3->timeInvalid, Conf::$now + 120 * 86400);
+        xassert_eqq($t3->timeExpires, Conf::$now + 180 * 86400);
+
+        // extension loses to a concurrent limit, but its use is recorded
+        $t1 = TokenInfo::find($tok->salt, $this->conf);
+        $t2 = TokenInfo::find($tok->salt, $this->conf);
+        $t2->set_invalid_in(86400)->set_expires_in(86400)->update();
+        $t1->update_use(0)->extend_validity(200 * 86400)->extend_expiry(300 * 86400)->update();
+        $t3 = TokenInfo::find($tok->salt, $this->conf);
+        xassert_eqq($t3->timeInvalid, Conf::$now + 86400);
+        xassert_eqq($t3->timeExpires, Conf::$now + 86400);
+        xassert_eqq($t3->useCount, 1);
+
+        // each time is compared separately
+        $t1 = TokenInfo::find($tok->salt, $this->conf);
+        $t2 = TokenInfo::find($tok->salt, $this->conf);
+        $t2->set_invalid()->update();
+        $t1->extend_validity(200 * 86400)->extend_expiry(300 * 86400)->update();
+        $t3 = TokenInfo::find($tok->salt, $this->conf);
+        xassert_eqq($t3->timeInvalid, Conf::$now - 1);
+        xassert_eqq($t3->timeExpires, Conf::$now + 300 * 86400);
+
+        // an explicit setting applies whatever is stored
+        $t1 = TokenInfo::find($tok->salt, $this->conf);
+        $t2 = TokenInfo::find($tok->salt, $this->conf);
+        $t2->set_invalid_in(86400)->update();
+        $t1->set_invalid_in(5 * 86400)->extend_validity(10 * 86400)->update();
+        $t3 = TokenInfo::find($tok->salt, $this->conf);
+        xassert_eqq($t3->timeInvalid, Conf::$now + 10 * 86400);
+        $tok->delete();
+    }
+
     /** Replaying an old refresh token must revoke the live one however long
      * the rotation chain has grown. A bounded walk would stop short and leave
      * the attacker's tokens working, which is the case this exists to stop. */
