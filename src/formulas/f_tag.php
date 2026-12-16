@@ -108,7 +108,7 @@ class Tag_Fexpr extends Fexpr {
     function compile(FormulaCompiler $state) {
         $tag = $this->tsm->single_tag();
         if (str_starts_with($this->tag, "_~")) {
-            $str = "\" \"." . $state->current_uid() . "."
+            $str = "\" \" . (" . $state->current_uid() . ") . "
                 . var_export(substr($tag, strpos($tag, "~")) . "#", true);
         } else {
             $str = var_export(" {$tag}#", true);

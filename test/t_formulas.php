@@ -578,6 +578,25 @@ class Formulas_Tester {
         $conf->qe("delete from PaperReviewPreference where paperId=1");
     }
 
+    function test_my_private_tag() {
+        // `my(#_~TAG)` is the viewer's own value for a private tag
+        $u = $this->u_lixia;
+        $p1 = $this->conf->checked_paper_by_id(1, $u);
+        foreach (["my(#_~fmyptag)", "my(tagval:_~fmyptag)", "count(#_~fmyptag)", "count.pc(my(#_~fmyptag))"] as $expr) {
+            xassert(!$this->formula_as($u, $expr)->eval($p1, null));
+        }
+
+        xassert_assign($u, "paper,action,tag\n1,tag,~fmyptag#3");
+        $p1 = $this->conf->checked_paper_by_id(1, $u);
+        xassert_eqq($this->formula_as($u, "my(#_~fmyptag)")->eval($p1, null), 3.0);
+        xassert_eqq($this->formula_as($u, "my(#_~fmyptag) + 1")->eval($p1, null), 4.0);
+        xassert_eqq($this->formula_as($u, "my(tagval:_~fmyptag)")->eval($p1, null), 3.0);
+        xassert_eqq($this->formula_as($u, "count(#_~fmyptag)")->eval($p1, null), 1);
+        xassert_eqq($this->formula_as($this->u_chair, "my(#_~fmyptag)")->eval($p1, null), false);
+
+        xassert_assign($u, "paper,action,tag\n1,tag,~fmyptag#clear");
+    }
+
     function test_colon_reviewer_decoration() {
         $p19 = $this->conf->checked_paper_by_id(19, $this->u_chair);
 
