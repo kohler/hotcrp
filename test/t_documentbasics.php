@@ -586,6 +586,54 @@ class DocumentBasics_Tester {
         $this->conf->save_refresh_setting("opt.docstore", null);
     }
 
+    function test_failed_save_leaves_no_record() {
+        if ($this->s3c) {
+            return;
+        }
+        $content = "%PDF-1.4\nfailed save leaves no record\n";
+        $make = function () use ($content) {
+            return DocumentInfo::make_content($this->conf, $content, "application/pdf")
+                ->set_paper_id(1)
+                ->set_document_type(DTYPE_SUBMISSION);
+        };
+        $hash = $make()->binary_hash();
+        $nrows = $this->conf->fetch_ivalue("select count(*) from PaperStorage");
+
+        // no store takes content: the database is not used for documents,
+        // and the docstore cannot be created
+        $td = tempdir();
+        assert(!!$td);
+        touch("{$td}file");
+        $this->conf->save_setting("opt.dbNoPapers", 1);
+        $this->conf->save_refresh_setting("opt.docstore", 1, "{$td}file/docstore");
+        $old_error_log = ini_set("error_log", "/dev/null");
+        try {
+            foreach ([0, 1] as $attempt) {
+                // (the second attempt checks that a retry has nothing to adopt)
+                $doc = $make();
+                xassert(!$doc->save());
+                xassert(!$doc->was_inserted());
+                xassert_eqq($doc->paperStorageId, 0);
+                xassert_eqq($this->conf->fetch_ivalue("select count(*) from PaperStorage"), $nrows);
+            }
+        } finally {
+            ini_set("error_log", $old_error_log);
+            $this->conf->save_setting("opt.dbNoPapers", null);
+            $this->conf->save_refresh_setting("opt.docstore", null);
+        }
+
+        // a successful save records the hash, and a retry reuses that record
+        $doc = $make();
+        xassert($doc->save());
+        xassert($doc->was_inserted());
+        xassert_eqq($this->conf->fetch_first_row("select sha1, size from PaperStorage where paperStorageId=?", $doc->paperStorageId), [$hash, (string) strlen($content)]);
+        $doc2 = $make();
+        xassert($doc2->save());
+        xassert(!$doc2->was_inserted());
+        xassert_eqq($doc2->paperStorageId, $doc->paperStorageId);
+        $this->conf->qe("delete from PaperStorage where paperStorageId=?", $doc->paperStorageId);
+    }
+
     function create_bucket() {
         if (!$this->bucket_created) {
             xassert_eqq($this->s3c->create_bucket(), true);

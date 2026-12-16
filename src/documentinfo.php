@@ -850,8 +850,7 @@ class DocumentInfo implements JsonSerializable {
         }
 
         // store content in content-addressed stores, then claim the record
-        $sd = $this->store_docstore(0);
-        $ss = $this->store_s3() > 0;
+        $stored_content = $this->store_content(0);
         $claimed = $this->store_skeleton(self::SAVEF_TRUST_METADATA | self::SAVEF_COMPLETE_PLACEHOLDER);
         if ($claimed === null) {
             // another request completed the record first; prefer its content
@@ -866,12 +865,12 @@ class DocumentInfo implements JsonSerializable {
             return false;
         }
         try {
-            $sdb = $this->store_database();
+            $stored_content = $this->store_content_database($stored_content);
         } catch (Throwable $ex) {
             $this->unclaim_placeholder($hash, $mimetype);
             throw $ex;
         }
-        if (!$sdb && !$sd && !$ss) {
+        if (!$stored_content) {
             $this->unclaim_placeholder($hash, $mimetype);
             $this->message_set()->prepend_item(MessageItem::error("<0>Document not saved"));
             return false;
@@ -1041,11 +1040,13 @@ class DocumentInfo implements JsonSerializable {
                 $this->crc32();
             }
         }
+        $placeholder = $this->is_placeholder()
+            || ($savef & self::SAVEF_AS_PLACEHOLDER) !== 0;
         $upd = [
             "paperId" => $this->paperId,
-            "sha1" => $this->is_placeholder() ? "" : $this->binary_hash(),
+            "sha1" => $placeholder ? "" : $this->binary_hash(),
             "timestamp" => $this->timestamp,
-            "size" => $this->size,
+            "size" => $placeholder ? self::SIZE_PLACEHOLDER : $this->size,
             "mimetype" => $this->mimetype,
             "documentType" => $this->documentType,
             "inactive" => $this->inactive
@@ -1053,7 +1054,7 @@ class DocumentInfo implements JsonSerializable {
         if ($this->timeReferenced !== null) {
             $upd["timeReferenced"] = $this->timeReferenced;
         }
-        if ($this->crc32) {
+        if ($this->crc32 && !$placeholder) {
             $upd["crc32"] = $this->crc32;
         }
         foreach (["filename", "filterType", "originalStorageId"] as $k) {
@@ -1116,10 +1117,17 @@ class DocumentInfo implements JsonSerializable {
         return false;
     }
 
-    /** @return ?bool */
-    private function store_database() {
-        if ($this->conf->opt("dbNoPapers")) {
-            return null;
+    /** Attempt to store the document content in the database. Returns whether
+     * the content is stored, either elsewhere (see $stored_content) or in DB.
+     * Skips database storage if `$Opt["dbNoPapers"]` is set or the document
+     * content isn't immediately available.
+     *
+     * @param bool $stored_content True if content already stored (docstore/S3)
+     * @return bool */
+    private function store_content_database($stored_content) {
+        if ($this->conf->opt("dbNoPapers")
+            || !$this->content_available()) {
+            return $stored_content;
         }
         $content = $this->content();
         if (!Dbl::store_blob($this->conf->dblink,
@@ -1127,12 +1135,12 @@ class DocumentInfo implements JsonSerializable {
                 $content, ["pid" => $this->paperId, "psid" => $this->paperStorageId])) {
             // most likely larger than the database’s `max_allowed_packet`
             $this->message_set()->warning_at(".content", "<0>Could not store document in the database (it may be too large)");
-            return false;
+            return $stored_content;
         }
         $ssize = $this->conf->fetch_ivalue("select length(paper) from PaperStorage where paperId=? and paperStorageId=?", $this->paperId, $this->paperStorageId);
         if ($ssize !== strlen($content)) {
             $this->message_set()->warning_at(".content", "<0>Internal error while saving document content to database");
-            return false;
+            return $stored_content;
         }
         return true;
     }
@@ -1485,6 +1493,16 @@ class DocumentInfo implements JsonSerializable {
         return $r->status >= 100 ? -$r->status : self::STORE_S3_FAILED;
     }
 
+    /** Store document content in docstore and/or S3. Returns true iff stored.
+     *
+     * @param int $savef
+     * @return bool */
+    private function store_content($savef) {
+        $sd = $this->store_docstore($savef);
+        $ss = $this->store_s3() > 0;
+        return $sd || $ss;
+    }
+
 
     const SAVEF_TRUST_METADATA = 2;       // dangerous: assume content exists,
                                           // require sufficient metadata
@@ -1495,6 +1513,8 @@ class DocumentInfo implements JsonSerializable {
     const SAVEF_ALLOW_HASH_WITHOUT_CONTENT = 32; // allow finding document by hash
     private const SAVEF_COMPLETE_PLACEHOLDER = 128; // store_skeleton: update
                                           // only if record is a placeholder
+    private const SAVEF_AS_PLACEHOLDER = 256; // store_skeleton: insert
+                                          // a placeholder record
 
     /** Store this new document -- by adopting a stored copy of it on the same
      * submission if there is one, unless `$savef` has SAVEF_SKIP_EXISTING.
@@ -1528,12 +1548,12 @@ class DocumentInfo implements JsonSerializable {
                 $this->message_set()->append_item(MessageItem::error("<0>Document not saved without content"));
                 return false;
             }
-            $s3 = true;
+            $stored_content = true;
         } else {
-            $s3 = ($this->_diflags & self::DIF_PREFER_S3) !== 0
+            $stored_content = ($this->_diflags & self::DIF_PREFER_S3) !== 0
                 && $this->check_s3();
         }
-        if (!$s3 && !$this->ensure_content()) {
+        if (!$stored_content && !$this->ensure_content()) {
             return false;
         }
 
@@ -1544,12 +1564,22 @@ class DocumentInfo implements JsonSerializable {
             return false;
         }
 
-        // store
-        $s0 = $this->store_skeleton($savef);
-        $s1 = $s0 && !$s3 && $this->store_database();
-        $s2 = !$s3 && $this->store_docstore($savef);
-        $s3 = $s3 || $this->store_s3() > 0;
-        if (!$s0 || (!$s1 && !$s2 && !$s3)) {
+        try {
+            // store content before recording the hash, so a lookup by hash
+            // never finds a record without content
+            $stored_content = $stored_content || $this->store_content($savef);
+            // database content lives in the record, which is a
+            // placeholder until that content is stored, unless another
+            // store already has the content
+            $ok = $this->store_skeleton($savef | ($stored_content ? 0 : self::SAVEF_AS_PLACEHOLDER))
+                && $this->store_content_database($stored_content)
+                && ($stored_content || $this->store_skeleton($savef | self::SAVEF_COMPLETE_PLACEHOLDER));
+        } catch (Throwable $ex) {
+            $this->delete_inserted_record();
+            throw $ex;
+        }
+        if (!$ok) {
+            $this->delete_inserted_record();
             $this->message_set()->prepend_item(MessageItem::error("<0>Document not saved"));
             error_log("Error saving document " . $this->export_filename() . ", hash " . $this->text_hash() . ": " . $this->_ms->full_feedback_text());
             return false;
@@ -1565,6 +1595,16 @@ class DocumentInfo implements JsonSerializable {
             }
         }
         return true;
+    }
+
+    /** Delete the record inserted by a failed `save`. */
+    private function delete_inserted_record() {
+        if ($this->was_inserted()) {
+            $this->conf->qe("delete from PaperStorage where paperId=? and paperStorageId=?",
+                $this->paperId, $this->paperStorageId);
+            $this->paperStorageId = 0;
+            $this->_diflags &= ~self::DIF_WAS_INSERTED;
+        }
     }
 
     /** @param int $savef */
