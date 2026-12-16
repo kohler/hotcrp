@@ -150,7 +150,8 @@ in their options.)
 Set `$Opt["loginType"]` to `"oauth"` to use *only* OAuth to authenticate
 users. If `$Opt["loginType"]` is `"oauth"` or `"none"`, then HotCRP will not
 use its own password storage or allow attempts to sign in other than through
-OAuth.
+OAuth. (Sites with the same domain and `sessionName` share signin, so they
+should set this option the same way.)
 
 ### Importing roles and tags
 

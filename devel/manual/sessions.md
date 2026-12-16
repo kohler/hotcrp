@@ -1,12 +1,23 @@
 # HotCRP sessions
 
-Each HotCRP session contains both **global** data, relevant for all
-conferences attached to a session, and **conference** data relevant to a
-single conference. Session data is stored in PHP’s native [session
-encoding](https://www.php.net/manual/en/function.session-encode.php).
+HotCRP identifies signed-in users through **sessions** identified by HTTP
+cookies and stored using PHP’s native session store. The `$Opt["sessionName"]`
+option sets the name of the session cookie; it defaults to the conference’s
+database name.
+
+Multiple conferences can share a session, allowing single sign-in across
+conferences. This requires that the conferences have the same `sessionName`
+and `sessionDomain` (so that browsers share the session cookie across sites).
+Authentication data, including which users are signed in to the session and
+when they confirmed their accounts, is intentionally shared among those
+conferences: signing in to any such conference will sign the user in to all of
+them. Conferences sharing a session should therefore share authentication
+configuration (e.g., `$Opt["loginType"]`, `$Opt["oAuthProviders"]`).
 
 
 ## Global session data
+
+Global session data is relevant for all conferences attached to a session.
 
 ### Session version and expiration
 
@@ -57,11 +68,11 @@ encoding](https://www.php.net/manual/en/function.session-encode.php).
     `https://conf.hotcrp.com/u/1/`), HotCRP looks up the best user for that
     conference using `uchoice` and redirects appropriately.
 
-    `uchoice` is keyed by conference session key. The value for a conference
-    is a two-element list `[USERINDEX, USETIME]`. `USERINDEX` is the most
-    recent user index for this conference, and `USETIME` is the UNIX timestamp
-    at which this mapping was used. Mappings in `uchoice` are
-    garbage-collected after 60 days.
+    `uchoice` is keyed by `@DBNAME`, where `DBNAME` is the name of a
+    conference database. Each value is a two-element list `[USERINDEX,
+    USETIME]`. `USERINDEX` is the most recent user index for this conference,
+    and `USETIME` is the UNIX timestamp at which this mapping was used.
+    Mappings in `uchoice` are garbage-collected after 60 days.
 
 * `usec` (list of associative arrays): Account security events
 
@@ -117,9 +128,8 @@ encoding](https://www.php.net/manual/en/function.session-encode.php).
 
 ## Conference session data
 
-Session data relevant to one conference is stored in the session element named
-by the conference’s session key, e.g., `@db-sigcomm23`. This element is
-another associative array.
+Session data relevant to the conference with database name `DBNAME` is stored
+in an associative array in the session with key `@DBNAME`.
 
 * `rev_tokens`
 

@@ -196,6 +196,7 @@ $Opt["authorSharing"] = 0;
 //
 //   sessionName     Internal name that distinguishes conference sessions
 //                   running on the same server. Defaults to $Opt["dbName"].
+//                   Conferences sharing a sessionName share sign-in.
 //                   Distinct conferences should not share a sessionName
 //                   unless `contactdbDsn` or `chairHidePasswords` is set.
 //   sessionSecure   If true, then set cookies and session cookies only on

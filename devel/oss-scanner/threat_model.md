@@ -74,6 +74,11 @@ Other principals:
 - **Contact database (cdb).** Optionally, many conferences on one server
   share a contact database for cross-conference identity. Actions in one
   conference must not grant privileges in another.
+- **Shared sessions.** Conferences with the same `sessionName` share sign-in:
+  an account authenticated at one is authenticated at all, however it signed
+  in. `loginType`, OAuth providers, and LDAP settings govern each conference's
+  own sign-in form, not sessions established at another conference. Roles and
+  privileges remain per conference.
 
 Untrusted input enters through every web page and API endpoint, uploaded
 documents (PDFs, ZIPs, videos, CSV/JSON bulk uploads), search queries and
@@ -152,7 +157,8 @@ hotcrp-scanctl help       # all commands
 
 nginx serves two conferences from one HotCRP installation, as a production
 multiconference site would. They share a contact database, so an account in
-both has one password and one identity. **Every account's password is
+both has one password and one identity. They also share a `sessionName`, so
+by design one sign-in covers both. **Every account's password is
 `test1234`.**
 
 - **`http://localhost:8080/conf1/`** is the test fixture `test/db.json`: 30
@@ -308,6 +314,9 @@ reporting them.
 - Behavior a conference deliberately enables in settings (open review,
   reviewer identities visible to authors, PC sees all reviews, etc.).
 - Self-XSS and attacks in which the attacker only harms their own session.
+- Authentication carrying over between conferences that share a
+  `sessionName`, including conferences with different `loginType`s. (A session
+  reaching a conference with a *different* `sessionName` is in scope.)
 - Volumetric DoS, brute force, and anything that needs many concurrent
   connections; lack of rate limiting. (Race conditions that a few concurrent
   requests can trigger, such as exceeding a vote allotment or shedding a
