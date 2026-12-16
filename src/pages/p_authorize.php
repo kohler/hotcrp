@@ -613,6 +613,7 @@ class Authorize_Page {
             && !$this->client->is_cdb
             && !$this->client->only_openid
             && $this->viewer->privChair
+            && !$this->viewer->is_disabled()
             && !$this->viewer->is_actas_user()
             && $this->viewer->session_index() >= 0
             && !$this->viewer->is_bearer_authorized()) {
@@ -723,7 +724,9 @@ class Authorize_Page {
 
     /** @return bool */
     private function allow_different_grantee(Contact $grantee) {
+        // this page allows disabled viewers, who keep their roles
         return $this->viewer->privChair
+            && !$this->viewer->is_disabled()
             && $grantee->is_bot()
             && !$grantee->is_disabled()
             && !$this->client->is_cdb

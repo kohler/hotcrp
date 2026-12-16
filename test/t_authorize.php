@@ -6079,6 +6079,11 @@ class Authorize_Tester {
                         Contact::CF_UDISABLED, $bot->contactId);
         $this->conf->invalidate_caches("users", "pc");
         xassert_eqq($try($this->u_chair, $bot->email), [true, $bot->email]);
+        // a disabled chair keeps their role, but cannot make a grant
+        $this->u_chair->set_prop("cflags", $this->u_chair->cflags | Contact::CF_UDISABLED);
+        xassert_eqq($try($this->u_chair, $bot->email), [false, null]);
+        $this->u_chair->abort_prop();
+        xassert_eqq($try($this->u_chair, $bot->email), [true, $bot->email]);
 
         // `allow_if` is evaluated against the account the grant speaks as: a
         // chair-only client cannot be granted to a bot, even by a chair, since
@@ -6140,6 +6145,12 @@ class Authorize_Tester {
         xassert_str_contains($chair, "Sign in as a bot");
         $pc = $render($this->u_mgbaker, $jr->client_id, "https://dall.com/");
         xassert(!str_contains($pc, "Sign in as a bot"));
+        // nor is a disabled chair, who can still choose another account
+        $this->u_chair->set_prop("cflags", $this->u_chair->cflags | Contact::CF_UDISABLED);
+        $out = $render($this->u_chair, $jr->client_id, "https://dall.com/");
+        $this->u_chair->abort_prop();
+        xassert_str_contains($out, "Use another account");
+        xassert(!str_contains($out, "Sign in as a bot"));
         // the entry point does not name the accounts it leads to
         xassert(!str_contains($chair, $bot->email));
 
