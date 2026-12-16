@@ -888,7 +888,7 @@ class Scope_Tester {
         xassert_assign($root, "paper,action,user\n3,administrator,marina@poema.ru\n3,conflict,chair@_.com\n");
         $jobs = [];
         try {
-            foreach ([null, "paper:admin"] as $scope) {
+            foreach ([null, "paper:admin actas"] as $scope) {
                 $u = $this->conf->fresh_user_by_email("chair@_.com");
                 $u->set_scope($scope);
                 $au = $u->activate(TestQreq::get(["actas" => "marina@poema.ru"]), true);
@@ -926,12 +926,12 @@ class Scope_Tester {
 
         // scope selectors stay evaluated as the base user
         $u = $this->conf->fresh_user_by_email("chair@_.com");
-        $u->set_scope("read write?q=au:me");
+        $u->set_scope("actas submission:admin?q=au:me");
         $au = $u->activate(TestQreq::get(["actas" => "micke@cdt.luth.se"]), true);
         xassert(!$au->scope_allows(TokenScope::S_SUB_WRITE, $au->checked_paper_by_id(2)));
         $ju = Job_Token::make($au, "Autoassign", [])->job_user();
         xassert_eqq($ju->email, "micke@cdt.luth.se");
-        xassert_eqq(TokenScope::unparse($ju->scope()), "read write?q=au%3Ame");
+        xassert_eqq(TokenScope::unparse($ju->scope()), "actas submission:admin?q=au%3Ame");
         xassert(!$ju->scope_allows(TokenScope::S_SUB_WRITE, $ju->checked_paper_by_id(2)));
     }
 
@@ -1160,47 +1160,102 @@ class Scope_Tester {
         xassert_str_contains($header, "scope=\"{$scope}\"");
     }
 
-    function test_actas_forwards_token_scope() {
-        // A privileged user’s scoped token may `actas` another user, but the
-        // token’s scope must bound the impersonated user too; the scope’s
-        // subset selectors stay evaluated as the token owner.
-        $p2 = $this->conf->checked_paper_by_id(2);
-        $u_micke = $this->conf->checked_user_by_email("micke@cdt.luth.se");
-        xassert($p2->has_author($u_micke));
-        xassert(!$p2->has_author($this->u_chair));
+    /** A scoped token can act as another user only with general `actas`
+     * scope. The acted-as user gets the token’s scope unchanged. */
+    function test_actas_requires_actas_scope() {
+        // only `admin` and `all` include `actas`
+        xassert_eqq(TokenScope::parse_basic("actas"), TokenScope::S_ACTAS);
+        foreach (["read", "write", "paper:admin", "other:admin", "settings:admin"] as $name) {
+            xassert_eqq(TokenScope::parse_basic($name) & TokenScope::S_ACTAS, 0);
+        }
+        xassert_eqq(TokenScope::parse("admin", null), null);
+        xassert_eqq(TokenScope::unparse(TokenScope::parse("review:write actas", null)), "review:write actas");
+        xassert(!TokenScope::parse("paper:admin other:admin settings:admin", null)->allows(TokenScope::S_ACTAS));
+        xassert_eqq(TokenScope::unparse_missing_bits(TokenScope::S_ACTAS), ["actas"]);
 
-        // `read`: the actas user inherits the scope -- reads, no writes
-        $u = clone $this->u_chair;
-        $u->set_scope("read");
-        $qreq = TestQreq::get();
-        $qreq->actas = "micke@cdt.luth.se";
-        $au = $u->activate($qreq, true);
-        xassert_eqq($au->email, "micke@cdt.luth.se");
-        xassert($au->is_actas_user());
-        xassert_eqq(TokenScope::unparse($au->scope()), "read");
-        xassert($au->scope_allows(TokenScope::S_SUB_READ));
-        xassert(!$au->scope_allows(TokenScope::S_SUB_WRITE));
+        $email = "mgbaker@cs.stanford.edu";
+        foreach ([
+            [null, true], ["all", true], ["admin", true],
+            ["actas", true], ["actas read", true], ["actas review:write", true],
+            ["actas paper:admin", true], ["openid actas read", true],
+            ["read", false], ["write", false], ["review:write", false],
+            ["review:admin", false], ["paper:admin", false],
+            ["other:admin", false], ["none", false],
+            ["paper:admin other:admin settings:admin", false],
+            // `actas` for some submissions doesn’t suffice
+            ["read actas#1 review:admin#1", false],
+            ["paper:admin actas?q=1-30", false]
+        ] as $x) {
+            $u = $this->conf->fresh_user_by_email("chair@_.com");
+            $u->set_scope($x[0]);
+            $where = "scope " . ($x[0] ?? "(none)");
+            $au = $u->actas_user($email);
+            xassert_eqq(!!$au, $x[1], $where);
+            if ($au) {
+                xassert_eqq($au->email, $email);
+                xassert($au->is_actas_user());
+                xassert_eqq(TokenScope::unparse($au->scope()), TokenScope::unparse($u->scope()), $where);
+            }
+            // naming oneself is always allowed and changes nothing
+            xassert($u->actas_user("chair@_.com") === $u, $where);
+            xassert($u->actas_user("admin") === $u, $where);
 
-        // `write?q=au:me`: the owner (chair) authors nothing, so the subset
-        // selector -- evaluated as the owner, not the impersonated author --
-        // grants write nowhere, even acting as an author of #2
-        $u = clone $this->u_chair;
-        $u->set_scope("read write?q=au:me");
-        $qreq = TestQreq::get();
-        $qreq->actas = "micke@cdt.luth.se";
-        $au = $u->activate($qreq, true);
-        xassert_eqq($au->email, "micke@cdt.luth.se");
-        xassert_eqq(TokenScope::unparse($au->scope()), "read write?q=au%3Ame");
-        xassert(!$au->scope_allows(TokenScope::S_SUB_WRITE, $au->checked_paper_by_id(2)));
+            // a token’s request fails if its `actas` is refused
+            $u = $this->conf->fresh_user_by_email("chair@_.com");
+            $u->set_scope($x[0]);
+            $u->set_bearer_authorized();
+            $au = $jr = null;
+            try {
+                $au = $u->activate(TestQreq::get(["actas" => $email]), true);
+            } catch (JsonCompletion $jc) {
+                $jr = $jc->result;
+            }
+            if ($x[1]) {
+                xassert_eqq($au ? $au->email : null, $email, $where);
+            } else {
+                xassert_eqq($jr ? $jr->status : null, 403, $where);
+                xassert_str_contains($jr ? $jr->content["message_list"][0]->message : "", "‘actas’", $where);
+                xassert_str_contains($jr ? $jr->header("WWW-Authenticate") ?? "" : "", 'scope="actas"', $where);
+            }
+        }
 
-        // `none`: no submission access even when acting as an author of #2
-        $u = clone $this->u_chair;
-        $u->set_scope("none");
-        $qreq = TestQreq::get();
-        $qreq->actas = "micke@cdt.luth.se";
-        $au = $u->activate($qreq, true);
-        xassert_eqq($au->email, "micke@cdt.luth.se");
-        xassert(!$au->scope_allows(TokenScope::S_SUB_READ));
+        // a token cannot name a user who doesn’t exist, either
+        foreach (["99999999", "not an email"] as $actas) {
+            $u = $this->conf->fresh_user_by_email("chair@_.com");
+            xassert_eqq($u->actas_user($actas), null);
+            $u->set_bearer_authorized();
+            $jr = null;
+            try {
+                $u->activate(TestQreq::get(["actas" => $actas]), true);
+            } catch (JsonCompletion $jc) {
+                $jr = $jc->result;
+            }
+            xassert_eqq($jr ? $jr->status : null, 403);
+        }
+        // a user who cannot act as others is refused; a session ignores the
+        // refused `actas`, but a token’s request fails
+        $u = $this->conf->fresh_user_by_email("floyd@ee.lbl.gov");
+        xassert_eqq($u->actas_user($email), null);
+        $au = $u->activate(TestQreq::get(["actas" => $email]), true);
+        xassert_eqq($au->email, "floyd@ee.lbl.gov");
+        xassert(!$au->is_actas_user());
+        $u = $this->conf->fresh_user_by_email("floyd@ee.lbl.gov");
+        $u->set_bearer_authorized();
+        $jr = null;
+        try {
+            $u->activate(TestQreq::get(["actas" => $email]), true);
+        } catch (JsonCompletion $jc) {
+            $jr = $jc->result;
+        }
+        xassert_eqq($jr ? $jr->status : null, 403);
+
+        // selectors stay evaluated as the token’s owner: the chair authors
+        // nothing, so `?q=au:me` grants nothing, even acting as #2’s author
+        xassert($this->p2->has_author($this->conf->checked_user_by_email("micke@cdt.luth.se")));
+        $u = $this->conf->fresh_user_by_email("chair@_.com");
+        $u->set_scope("actas submission:admin?q=au:me");
+        $au = $u->actas_user("micke@cdt.luth.se");
+        xassert(!$au->scope_allows(TokenScope::S_SUB_READ, $au->checked_paper_by_id(2)));
         xassert(!$au->can_view_paper($au->checked_paper_by_id(2)));
     }
 

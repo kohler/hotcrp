@@ -891,28 +891,37 @@ final class Contact extends ContactPermissions implements JsonSerializable {
     }
 
     /** Return a Contact for this user acting as the user identified by `$x`
-     * (an email, a user ID, or `admin`), or `$this` if that’s not allowed.
+     * (an email, a user ID, or `admin`). Returns `$this` if `$x` identifies
+     * this user (or is empty or null), and null if `$x` identifies no one or
+     * acting as another user is not allowed. Acting as another user requires
+     * site administrator privilege and `actas` general scope.
+     *
      * The returned Contact carries the act-as restrictions: it cannot see
      * papers on which this user is walled off by another administrator, its
      * base user is `$this`, and it has `$this`’s token scope (whose subset
      * selectors continue to be evaluated as `$this`).
-     * @param string $x
-     * @return Contact */
+     *
+     * @param null|int|string $x
+     * @return ?Contact */
     function actas_user($x) {
         // translate to email
-        if (ctype_digit($x) && ($uid = stoi($x)) > 0) {
+        if ($x === null || $x === "" || $x === "admin") {
+            return $this;
+        }
+        if ((is_int($x) || ctype_digit($x))
+            && ($uid = stoi($x)) > 0) {
             $acct = $this->conf->user_by_id($uid);
-            $email = $acct ? $acct->email : null;
-        } else if ($x === "admin") {
-            $email = $this->email;
+            $email = $acct ? $acct->email : "";
         } else {
             $email = $x;
         }
-        if (!$email
-            || strcasecmp($email, $this->email) === 0
-            || !$this->privChair
-            || $this->is_dormant()) {
+        if (strcasecmp($email, $this->email) === 0) {
             return $this;
+        } else if ($email === ""
+                   || !$this->privChair
+                   || $this->is_dormant()
+                   || !$this->scope_allows(TokenScope::S_ACTAS)) {
+            return null;
         }
 
         // new account must exist
@@ -924,7 +933,7 @@ final class Contact extends ContactPermissions implements JsonSerializable {
             }
         }
         if (!$u) {
-            return $this;
+            return null;
         }
 
         // cannot turn into a manager of conflicted papers
@@ -967,9 +976,18 @@ final class Contact extends ContactPermissions implements JsonSerializable {
             $actas = $qreq->actas;
             unset($qreq->actas, $_GET["actas"], $_POST["actas"]);
             $actasuser = $this->actas_user($actas);
-            if ($actasuser !== $this) {
+            if ($actasuser && $actasuser !== $this) {
                 $qreq->set_gsession("last_actas", $actasuser->email);
                 return $actasuser->activate($qreq, true, $userindex);
+            } else if (!$actasuser && $this->is_bearer_authorized()) {
+                // bearer tokens reject invalid `actas`
+                if ($this->scope_allows(TokenScope::S_ACTAS)) {
+                    $jr = JsonResult::make_error(403, "<0>Not permitted to act as another user");
+                } else {
+                    $jr = JsonResult::make_error(403, "<0>Acting as another user requires scope ‘actas’")
+                        ->set_header($this->conf->www_authenticate_header("insufficient_scope", $qreq, TokenScope::S_ACTAS));
+                }
+                $jr->complete();
             }
         }
 

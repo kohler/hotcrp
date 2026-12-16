@@ -85,7 +85,9 @@ defaults to `true`, so administrators override their conflicts by default; pass
 allowing them to check how the site appears to users with less authority.
 The `actas` parameter implements this in the API. Site administrators can set
 `actas` to an email address or numeric user ID; the API call will execute with
-the named user’s privileges.
+the named user’s privileges. An API token with a limited scope can use `actas`
+only if its scope includes `actas`; otherwise the request fails. The token’s
+other scopes then apply as the named user.
 
 **`:method:`**: The `:method:` parameter overrides the request’s HTTP method.
 Setting `:method:=GET` on a `POST` request makes HotCRP process it with `GET`

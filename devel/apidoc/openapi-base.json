@@ -1721,6 +1721,8 @@
 
                             "read": "Read access across every family, including settings.",
                             "write": "Read and write access across every family. Does not grant administrator privilege.",
+                            "actas": "Act as other users with the `actas` parameter, which applies the token’s other scopes as that user. Requires site administrator privilege. Included only in `admin` and `all`.",
+
                             "admin": "Full access, including administrator privilege. Equivalent to `all`.",
                             "all": "Full access, including administrator privilege.",
                             "none": "No API access. Useful with `openid` when an application only needs to identify the user."

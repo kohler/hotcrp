@@ -51,6 +51,7 @@ final class TokenScope {
     const S_SETTINGS_READ = 0x100000000;
     const S_SETTINGS_WRITE = 0x200000000;
     const S_SETTINGS_ADMIN = 0x400000000;
+    const S_ACTAS = 0x1000000000;
 
     const OIDC_OPENID = 1;
     const OIDC_EMAIL = 2;
@@ -84,7 +85,8 @@ final class TokenScope {
         "reaction:admin" => 0x7000001, "reaction:write" => 0x3000001, "reaction:read" => 0x1000001,
         "other:admin" => 0x70000000, "other:write" => 0x30000000, "other:read" => 0x10000000,
         "submeta:admin" => 0x7, "submeta:write" => 0x3, "submeta:read" => 0x1,
-        "settings:admin" => 0x700000000, "settings:write" => 0x300000000, "settings:read" => 0x100000000
+        "settings:admin" => 0x700000000, "settings:write" => 0x300000000, "settings:read" => 0x100000000,
+        "actas" => 0x1000000000
     ];
     static private $oidc_names = ["openid", "email", "profile", "address", "phone"];
 

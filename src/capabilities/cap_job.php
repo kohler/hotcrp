@@ -46,20 +46,16 @@ class Job_Token extends TokenInfo {
         if ($this->contactId <= 0) {
             return $this->conf->root_user();
         }
-        $scope = $this->input("scope");
-        $actas = $this->input("actas");
-        if ((!is_string($scope) || $scope === "") && $actas === null) {
-            return $this->conf->user_by_id($this->contactId) ?? Contact::make($this->conf);
+        $scope = $this->input("scope") ?? "";
+        $actas = $this->input("actas") ?? "";
+        if (!is_string($scope) || (!is_string($actas) && !is_int($actas))) {
+            $u = null;
+        } else if ($scope === "" && $actas === "") {
+            $u = $this->conf->user_by_id($this->contactId);
+        } else if (($u = $this->conf->fresh_user_by_id($this->contactId))) {
+            $u = $u->set_scope($scope)->actas_user($actas);
         }
-        $u = $this->conf->fresh_user_by_id($this->contactId) ?? Contact::make($this->conf);
-        if (is_string($scope) && $scope !== "") {
-            $u->set_scope($scope);
-        }
-        if ($actas === null) {
-            return $u;
-        }
-        $au = is_string($actas) && $actas !== "" ? $u->actas_user($actas) : $u;
-        return $au !== $u ? $au : Contact::make($this->conf);
+        return $u ?? Contact::make($this->conf);
     }
 
     /** @param string $token
