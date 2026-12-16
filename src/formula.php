@@ -2491,6 +2491,20 @@ final class Formula implements JsonSerializable {
         }
     }
 
+    /** Return the function defined by generated code `$function`. A syntax
+     * error in that code is a formula compiler bug; log it and return null.
+     * @param string $function
+     * @param string $reason
+     * @return callable */
+    private function _make_function($function, $reason) {
+        try {
+            return eval("return {$function};");
+        } catch (ParseError $e) {
+            error_log("{$this->conf->dbname}: Formula {$reason} compile error: {$e->getMessage()} on line {$e->getLine()}\n  formula: {$this->expression}\n{$function}");
+            return null;
+        }
+    }
+
     /** @param Contact $user
      * @param string $expr
      * @param int $sortable
@@ -2536,7 +2550,8 @@ final class Formula implements JsonSerializable {
         }
         $function .= $body . "}";
         $this->debug_report($function, "main");
-        return eval("return {$function};");
+        return $this->_make_function($function, $sortable ? "sortable" : "main")
+            ?? function ($prow, $index, $user, $formula) { return null; };
     }
 
     /** @return $this */
@@ -2623,7 +2638,8 @@ final class Formula implements JsonSerializable {
         }
         $function .= $body . "}";
         $this->debug_report($function, "indexer");
-        $this->_f_indexer = eval("return {$function};");
+        $this->_f_indexer = $this->_make_function($function, "indexer")
+            ?? function ($prow, $user, $formula) { return [null]; };
         return $this;
     }
 
@@ -2690,9 +2706,9 @@ final class Formula implements JsonSerializable {
         $extractor_str .= self::compile_body($this->user, $state->term_compiler, "[" . join(",", $state->term_compiler->term_list) . "]", 0)
             . "}";
         $this->debug_report($extractor_str, "extractor");
-        $this->_f_extractor = eval("return {$extractor_str};\n");
+        $this->_f_extractor = $this->_make_function($extractor_str, "extractor");
 
-        if ($this->_f_combiner === null) {
+        if ($this->_f_combiner === null && $this->_f_extractor) {
             // Never need to recompile the combiner, which is insensitive to index type
             $combiner_str = "function (\$extractor_results) {\n  ";
             if (self::$DEBUG) {
@@ -2701,9 +2717,14 @@ final class Formula implements JsonSerializable {
             $combiner_str .= self::compile_body(null, $state, $fexpr, 0)
                 . "}";
             $this->debug_report($combiner_str, "combiner");
-            $this->_f_combiner = eval("return {$combiner_str};\n");
+            $this->_f_combiner = $this->_make_function($combiner_str, "combiner");
         }
 
+        if (!$this->_f_extractor || !$this->_f_combiner) {
+            // compile error (logged): the formula evaluates to null
+            $this->_f_extractor = function ($prow, $index, $user, $formula) { return null; };
+            $this->_f_combiner = function ($extractor_results) { return null; };
+        }
         return true;
     }
 
