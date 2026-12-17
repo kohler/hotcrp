@@ -28,6 +28,9 @@ class UnsubmitReview_AssignmentParser extends AssignmentParser {
         return $cf;
     }
     function paper_filter($contact, $req, AssignmentState $state) {
+        if (!$state->user->scope_allows(TokenScope::S_REV_READ)) {
+            return null;
+        }
         $pids = self::make_filter($state, "pid", null, $contact->contactId);
         return array_fill_keys($pids, true);
     }

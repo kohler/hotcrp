@@ -127,7 +127,8 @@ class Review_AssignmentParser extends AssignmentParser {
     }
     function paper_filter($contact, $req, AssignmentState $state) {
         $rdata = $this->make_rdata($req, $state);
-        if ($rdata->might_create_review()) {
+        if ($rdata->might_create_review()
+            || !$state->user->scope_allows(TokenScope::S_REV_READ)) {
             return null;
         }
         return $state->make_filter("pid",

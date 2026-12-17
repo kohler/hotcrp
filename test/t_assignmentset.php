@@ -324,4 +324,53 @@ class AssignmentSet_Tester {
             $this->conf->refresh_settings();
         }
     }
+
+    function test_paper_filter_obeys_token_scope() {
+        // a long `clearreview` is filtered to the user's reviews only if the
+        // token can see reviews; otherwise its errors would name them
+        $u = $this->u_chair;
+        $pids = join(" ", range(1, 25));
+        $answer = function ($action, $email) use ($u, $pids) {
+            $aset = new AssignmentSet($u);
+            $aset->parse("paper,action,user\n\"{$pids}\",{$action},{$email}\n");
+            return [$aset->has_error(), $aset->full_feedback_text()];
+        };
+        $reviewer = $this->u_mgbaker;
+        $nonreviewer = $this->u_puneet;
+        xassert_assign($u, "paper,action,user\n2,primary,{$reviewer->email}\n");
+        xassert_eqq($this->conf->fetch_ivalue("select count(*) from PaperReview where contactId=?", $nonreviewer->contactId), 0);
+        $rev_open = $this->conf->setting("rev_open");
+        try {
+            // (a submitted review, so that `unsubmitreview` is filtered too)
+            $this->conf->save_refresh_setting("rev_open", 1);
+            $rrow = save_review(2, $reviewer, ["ovemer" => 2, "revexp" => 1, "ready" => true]);
+            xassert($rrow && $rrow->reviewSubmitted > 0);
+
+            foreach (["submission:read", "submission:admin", "tag:admin", "review:admin#1"] as $scope) {
+                $u->set_scope($scope);
+                foreach (["clearreview", "unsubmitreview"] as $action) {
+                    xassert_eqq($answer($action, $reviewer->email), $answer($action, $nonreviewer->email), "{$scope} {$action}");
+                }
+            }
+
+            // tokens that can see reviews keep the filter
+            $u->set_scope("review:read");
+            xassert_eqq($answer("clearreview", $nonreviewer->email), [false, ""]);
+            [$error, $text] = $answer("clearreview", $reviewer->email);
+            xassert($error);
+            preg_match_all('/submission #(\d+)/', $text, $m);
+            $refused = array_map("intval", $m[1]);
+            sort($refused);
+            xassert_eqq($refused, array_map("intval", Dbl::fetch_first_columns($this->conf->dblink, "select distinct paperId from PaperReview where contactId=? and paperId<=25 order by paperId", $reviewer->contactId)));
+            xassert_in_eqq(2, $refused);
+            $u->set_scope("review:admin");
+            xassert_eqq($answer("unsubmitreview", $reviewer->email), [false, ""]);
+            xassert_eqq($answer("unsubmitreview", $nonreviewer->email), [false, ""]);
+        } finally {
+            $u->set_scope();
+            $this->conf->qe("delete from PaperReview where paperId=2 and contactId=?", $reviewer->contactId);
+            $this->conf->qe("delete from PaperReviewHistory where paperId=2 and contactId=?", $reviewer->contactId);
+            $this->conf->save_refresh_setting("rev_open", $rev_open);
+        }
+    }
 }

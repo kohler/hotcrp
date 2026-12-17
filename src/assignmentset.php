@@ -1018,6 +1018,10 @@ abstract class AssignmentParser {
      * The assignment logic calls `paper_filter` when an action is applied to
      * an unusually large number of papers, such as removing all reviews by a
      * specific user.
+     *
+     * The `paper_filter` implementation is responsible for computing only a
+     * filter that `$state->user` could see. This may require checking scope
+     * permissions.
      * @param CsvRow $req
      * @return ?array */
     function paper_filter($contact, $req, AssignmentState $state) {
