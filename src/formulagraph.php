@@ -440,6 +440,9 @@ class FormulaGraph extends MessageSet {
 
     const REVIEWER_COLOR = 1;
 
+    // maximum number of X-axis formulas
+    const MAX_FX = 32;
+
     /** @var Conf
      * @readonly */
     public $conf;
@@ -608,14 +611,21 @@ class FormulaGraph extends MessageSet {
             $this->fxs[] = $this->_make_formula("0", "x");
             $this->_fx_type = Fexpr::FTAG;
         } else {
+            // split at top-level semicolons
+            $len = strlen($fx);
+            $pos = 0;
             while (true) {
-                $fx = preg_replace('/\A\s*+;*+\s*+/', '', $fx);
-                if ($fx === "") {
+                preg_match('/\G\s*+;*+\s*+/', $fx, $m, 0, $pos);
+                $pos += strlen($m[0]);
+                if ($pos === $len) {
+                    break;
+                } else if (count($this->fxs) === self::MAX_FX) {
+                    $this->warning_at("x", $this->conf->_("<0>Too many formulas"));
                     break;
                 }
-                $pos = Formula::span_maximal_formula($fx);
-                $this->fxs[] = $this->_make_formula(substr($fx, 0, $pos), "x");
-                $fx = substr($fx, $pos);
+                $epos = FormulaParser::span_parens_until($fx, $pos, ";");
+                $this->fxs[] = $this->_make_formula(substr($fx, $pos, $epos - $pos), "x");
+                $pos = $epos;
             }
             $this->fx_annotatable = true;
         }

@@ -1103,6 +1103,30 @@ class Formulas_Tester {
         xassert_eqq($fg->fy->expression, "pid");
     }
 
+    function test_graph_x_formula_split() {
+        // `x` splits into formulas at top-level semicolons
+        foreach ([
+            ["pid", "pid"], ["pid; OveMer", "pid; OveMer"],
+            ["  pid ;; OveMer ; ", "pid ; OveMer "], ["pid; ; OveMer", "pid; ; OveMer"],
+            ["max(pid; 1); OveMer", "max(pid; 1); OveMer"]
+        ] as $t) {
+            $fg = new FormulaGraph($this->u_chair, "cdf", $t[0], null);
+            xassert_eqq(html_entity_decode(strip_tags($fg->annotated_fx_expression_h())), $t[1], $t[0]);
+        }
+
+        // the number of formulas is limited
+        $fg = new FormulaGraph($this->u_chair, "cdf", str_repeat("pid; ", FormulaGraph::MAX_FX + 10), null);
+        xassert_eqq(html_entity_decode(strip_tags($fg->annotated_fx_expression_h())), join("; ", array_fill(0, FormulaGraph::MAX_FX, "pid")));
+        xassert_str_contains($fg->full_feedback_text(), "Too many formulas");
+
+        // stray separators and closers are errors in their formula
+        foreach (["pid,", ",", ")", "]", "}", "pid, OveMer", "pid); OveMer"] as $fx) {
+            $fg = new FormulaGraph($this->u_chair, "cdf", $fx, null);
+            xassert($fg->has_error(), $fx);
+            xassert_le(count(explode("; ", html_entity_decode(strip_tags($fg->annotated_fx_expression_h())))), 2, $fx);
+        }
+    }
+
     function test_graph_types_have_renderers() {
         // every graph type the server sends names a grapher in graph.js
         $js = file_get_contents(SiteLoader::resolve("scripts/graph.js"));

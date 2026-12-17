@@ -2134,13 +2134,6 @@ final class Formula implements JsonSerializable {
     ];
 
 
-    /** @param string $t
-     * @return int */
-    static function span_maximal_formula($t) {
-        return FormulaParser::span_parens_until($t, 0, ",;)]}");
-    }
-
-
     /** @return FormulaConfig
      * @deprecated */
     static function make_config() {
