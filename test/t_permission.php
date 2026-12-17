@@ -3574,6 +3574,29 @@ class Permission_Tester {
         $conf->refresh_settings();
     }
 
+    function test_reviewer_email_title_escaped() {
+        // external logins can create emails that `validate_email` rejects
+        $email = '"><svg/onload=alert(1)>"@evil.edu';
+        $u = Contact::make_keyed($this->conf, ["email" => $email]);
+        $h = $this->u_chair->reviewer_extended_html_for($u);
+        xassert_not_str_contains($h, "<svg/onload");
+        xassert_str_contains($h, "title=\"" . htmlspecialchars($email) . "\"");
+
+        // review form header
+        $prow = $this->conf->checked_paper_by_id(1);
+        $rrow = ($prow->reviews_as_list())[0];
+        $rrow->set_reviewer(Contact::make_keyed($this->conf, ["contactId" => $rrow->contactId, "email" => $email]));
+        Qrequest::set_main_request(TestQreq::user_get($this->u_chair, ["p" => "1"])->set_page("review"));
+        ob_start();
+        try {
+            $this->conf->review_form()->print_form($prow, $rrow, $this->u_chair, new ReviewValues($this->u_chair));
+        } finally {
+            $h = ob_get_clean();
+        }
+        xassert_not_str_contains($h, "<svg/onload");
+        xassert_str_contains($h, "<span title=\"" . htmlspecialchars($email) . "\">");
+    }
+
     function test_reset_deadlines() {
         $this->conf->save_setting("sub_reg", Conf::$now + 10);
         $this->conf->save_setting("sub_sub", Conf::$now + 10);

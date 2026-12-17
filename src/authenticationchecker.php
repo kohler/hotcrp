@@ -289,7 +289,7 @@ class AuthenticationChecker {
             return true;
         }
 
-        echo Ht::feedback_msg(MessageItem::error("<5><strong>Account {$this->user->email} cannot be confirmed using this session.</strong> Please sign out and sign in again and retry.")),
+        echo Ht::feedback_msg(MessageItem::error("<5><strong>Account " . htmlspecialchars($this->user->email) . " cannot be confirmed using this session.</strong> Please sign out and sign in again and retry.")),
             '<div class="', $this->actions_class(), '">',
             Ht::submit("Sign out", ["type" => "submit", "class" => "btn-danger", "form" => "f-signout"]),
             '</div>';

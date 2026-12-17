@@ -818,6 +818,28 @@ class Login_Tester {
         xassert_eqq($info["ok"], true);
     }
 
+    function test_external_login_rejects_special_characters() {
+        foreach (['"><svg/onload=alert(1)>"@evil.edu', "a<b@_.com", "a>b@_.com",
+                  'a"b@_.com', "a b@_.com"] as $email) {
+            $u = Contact::make_keyed($this->conf, ["email" => $email]);
+            $info = LoginHelper::check_external_login($u);
+            xassert_eqq($info["ok"], false, $email);
+            xassert_eqq($info["invalidemail"] ?? false, true, $email);
+            xassert_eqq($u->contactId, 0);
+        }
+        // usernames that aren’t email addresses remain acceptable
+        foreach (["o'brien+x@_.com", "r&d@_.com", "jsmith-x", "j.smith_2", "jsmith@EXAMPLE", "EXAMPLE\\jsmith", "a,b;c:(d)[e]"] as $email) {
+            $u = Contact::make_keyed($this->conf, ["email" => $email]);
+            $info = LoginHelper::check_external_login($u);
+            xassert_eqq($info["invalidemail"] ?? false, false, $email);
+            $this->conf->qe("delete from ContactInfo where email=?", $email);
+            if ($this->cdb) {
+                Dbl::qe($this->cdb, "delete from ContactInfo where email=?", $email);
+            }
+        }
+        $this->conf->invalidate_caches("users");
+    }
+
     /** Under HTTP authentication, the web server authenticated the username
      * as given, so sign-in looks up exactly that username: it is not
      * trimmed into another account's. No sign-in URL-decodes usernames. */

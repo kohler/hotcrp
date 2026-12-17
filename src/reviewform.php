@@ -536,7 +536,7 @@ Ready\n";
                 $revname = "[{$revname}]";
             }
             if (!Contact::is_anonymous_email($reviewer->email)) {
-                $revname = "<span title=\"{$reviewer->email}\">{$revname}</span>";
+                $revname = "<span title=\"" . htmlspecialchars($reviewer->email) . "\">{$revname}</span>";
             }
         }
         if ($viewer->can_view_review_meta($prow, $rrow)) {

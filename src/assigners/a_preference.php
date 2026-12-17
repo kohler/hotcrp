@@ -67,7 +67,7 @@ class Preference_AssignmentParser extends AssignmentParser {
         } else if (!$user->isPC) {
             return "<0>Only PC members can enter preferences";
         }
-        return $prow->conf->_("<0>User {$user->email} can’t enter a preference for {submission} #{}", $prow->paperId);
+        return $prow->conf->_("<0>User {} can’t enter a preference for {submission} #{}", $user->email, $prow->paperId);
     }
     function allow_user(PaperInfo $prow, Contact $user, $req, AssignmentState $state) {
         if ($state->user->can_edit_preference_for($prow, $user)) {

@@ -77,7 +77,7 @@ class RequestReview_API {
         $msgadmin = $user->allow_manage_reviews($prow) || $user->privChair;
         if ($msgadmin && strcasecmp($msgemail, $pemail) !== 0) {
             $msgemail = $pemail;
-            $mlx[] = MessageItem::inform_at("email", "<0>{$pemail} is {$email}’s primary account");
+            $mlx[] = MessageItem::inform_at("email", $conf->_("<0>{} is {}’s primary account", $pemail, $email));
         }
 
         // - check for existing review
@@ -90,7 +90,7 @@ class RequestReview_API {
                 }
             }
             if ($msgadmin || $visible) {
-                $ml[] = MessageItem::error_at("email", $conf->_("<0>{$msgemail} is already reviewing this {submission}"));
+                $ml[] = MessageItem::error_at("email", $conf->_("<0>{} is already reviewing this {submission}", $msgemail));
             } else {
                 self::request_generic_error($ml, $conf, $msgemail);
             }
@@ -101,7 +101,7 @@ class RequestReview_API {
         $request = self::request_by_paper_email($prow, $pemail);
         if ($request && !$user->allow_manage_reviews($prow)) {
             if ($msgadmin || $user->can_view_review_identity($prow, null)) {
-                $ml[] = MessageItem::error_at("email", "<0>{$msgemail} is already a requested reviewer");
+                $ml[] = MessageItem::error_at("email", $conf->_("<0>{} is already a requested reviewer", $msgemail));
             } else {
                 self::request_generic_error($ml, $conf, $msgemail);
             }
@@ -123,9 +123,9 @@ class RequestReview_API {
                     && ($refusal->refusedBy == $reviewer->contactId
                         || ($refusal->refusedBy === null
                             && $refusal->reason !== "request denied by chair"))) {
-                    $ml[] = MessageItem::error_at("email", "<5>{$msgemail} has declined to review this submission");
+                    $ml[] = MessageItem::error_at("email", $conf->_("<0>{} has declined to review this {submission}", $msgemail));
                 } else {
-                    $ml[] = MessageItem::error_at("email", "<0>An administrator denied a previous request for {$msgemail} to review this submission");
+                    $ml[] = MessageItem::error_at("email", $conf->_("<0>An administrator denied a previous request for {} to review this {submission}", $msgemail));
                 }
                 if (($r = $refusal->viewable_reason($user, $prow, true)) !== null) {
                     $ml[] = MessageItem::inform_at("email", "<0>They offered this reason: “{$r}”");
@@ -142,7 +142,7 @@ class RequestReview_API {
         // - check for conflict
         if ($reviewer && $prow->has_conflict($reviewer)) {
             if ($msgadmin || $user->can_view_conflicts($prow)) {
-                $ml[] = MessageItem::error_at("email", $conf->_("<0>{$msgemail} has a conflict with this {submission}"));
+                $ml[] = MessageItem::error_at("email", $conf->_("<0>{} has a conflict with this {submission}", $msgemail));
             } else {
                 self::request_generic_error($ml, $conf, $msgemail);
             }
@@ -152,7 +152,7 @@ class RequestReview_API {
         // If we get to this point, the request will be attempted, so the
         // requester may learn about primary email differences.
         if (empty($mlx) && strcasecmp($email, $pemail) !== 0) {
-            $mlx[] = MessageItem::inform_at("email", "<0>{$pemail} is {$email}’s primary account");
+            $mlx[] = MessageItem::inform_at("email", $conf->_("<0>{} is {}’s primary account", $pemail, $email));
         }
 
         // construct reviewer contact (maybe not saved)
@@ -258,7 +258,7 @@ class RequestReview_API {
     }
 
     static private function request_generic_error(&$ml, Conf $conf, $email) {
-        $ml[] = MessageItem::error_at("email", $conf->_("<0>{$email} cannot be asked to review this {submission}"));
+        $ml[] = MessageItem::error_at("email", $conf->_("<0>{} cannot be asked to review this {submission}", $email));
         $ml[] = MessageItem::inform_at("email", $conf->_("<0>They may be conflicted, they may have been asked already, or an administrator may have denied the request."));
     }
 
@@ -599,7 +599,7 @@ class RequestReview_API {
             return JsonResult::make_permission_error("email", "<0>Bot reviews cannot be reassigned");
         } else if (!$user->can_manage_reviews($prow)
                    && $prow->has_conflict($destu)) {
-            return JsonResult::make_permission_error("email", $prow->conf->_("<0>Account {$email} has a conflict with {submission} #{$prow->paperId}"));
+            return JsonResult::make_permission_error("email", $prow->conf->_("<0>Account {} has a conflict with {submission} #{}", $email, $prow->paperId));
         }
 
         $prow->conf->qe("update PaperReview set contactId=? where paperId=? and reviewId=? and contactId=? and reviewSubmitted<=0 and timeApprovalRequested<=0",

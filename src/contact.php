@@ -1623,7 +1623,7 @@ final class Contact extends ContactPermissions implements JsonSerializable {
         }
 
         if ($type === "rx") {
-            $t = $uid === $this->contactId ? "This is you" : $u->email;
+            $t = $uid === $this->contactId ? "This is you" : htmlspecialchars($u->email);
             $n = "<span class=\"taghl\" title=\"{$t}\">{$n}</span>";
         }
 

@@ -490,8 +490,10 @@ class ManageEmail_Page {
             if ($change_list === null) {
                 echo '<p>Transfer failed.</p>';
             } else {
-                $this->conf->success_msg($this->conf->_("<5>Successfully transferred {:list} from <strong class=\"sb\">{$srchemail}</sb> to <strong class=\"sb\">{$dsthemail}</strong>.",
-                    new FmtArg(0, $change_list, 0)));
+                $this->conf->success_msg($this->conf->_("<5>Successfully transferred {:list} from <strong class=\"sb\">{src}</strong> to <strong class=\"sb\">{dst}</strong>.",
+                    new FmtArg(0, $change_list, 0),
+                    new FmtArg("src", $srchemail, 5),
+                    new FmtArg("dst", $dsthemail, 5)));
             }
             echo '<div class="aab mt-4"><div class="aabut">',
                 Ht::submit("Start over", ["class" => "btn-primary"]),
@@ -755,7 +757,7 @@ class ManageEmail_Page {
     }
 
     private function link_print_success($prihemail, $sechemail) {
-        $this->conf->success_msg("<5><strong class=\"sb\">{$prihemail}</strong> is now the primary account for <strong class=\"sb\">{$sechemail}</strong>.");
+        $this->conf->success_msg("<5>{$prihemail} is now the primary account for {$sechemail}.");
         if ($this->dstuser->is_reviewer()
             || $this->dstuser->has_outstanding_request()) {
             echo "<p>{$sechemail}’s existing reviews on this site have not been moved. If you would like to transfer them to {$prihemail}, use ",
