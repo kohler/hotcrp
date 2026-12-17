@@ -95,6 +95,10 @@ class APISpec_Batch {
      * caller's token must hold together. An empty inner list means the
      * operation needs a token but no particular scope (`* scope none`). */
     private $cur_scope;
+    /** @var array<string,string> scope alternative => note, from a `* scope`
+     * line's ` - NOTE` suffix or indented continuation paragraph. The key is
+     * the alternative's scope names joined by spaces, or `none`. */
+    private $cur_scope_note;
     /** @var list<string> */
     private $cur_fieldsch;
     /** @var array<string,string> response_schema name => field it follows (its
@@ -528,6 +532,7 @@ class APISpec_Batch {
             $this->cur_bodyd = [];
             $this->cur_badge = [];
             $this->cur_scope = [];
+            $this->cur_scope_note = [];
             if ($uf->paper ?? false) {
                 $this->add_field("p", self::F_REQUIRED);
             }
@@ -823,8 +828,20 @@ class APISpec_Batch {
      * line is required together; repeating the directive declares alternatives,
      * any one of which suffices. `* scope none` declares that the operation
      * needs a token but no particular scope.
-     * @param string $s */
-    private function add_scope_alternative($s) {
+     *
+     * The alternative may carry a note saying when it applies, either after a
+     * spaced dash on the same line (`* scope submeta:admin - NOTE`) or as an
+     * indented paragraph beneath it. The note is recorded as `x-scope-notes`.
+     * @param string $s
+     * @param string $body */
+    private function add_scope_alternative($s, $body) {
+        $notes = [];
+        if (preg_match('/\A(.*?)[ \t]++(?:--?|–|—)[ \t]++(.*)\z/su', $s, $m)) {
+            $s = $m[1];
+            $notes[] = $m[2];
+        }
+        $notes[] = $body;
+        $note = simplify_whitespace(join(" ", $notes));
         $names = [];
         foreach (preg_split('/[\s,]+/', trim($s), -1, PREG_SPLIT_NO_EMPTY) as $w) {
             if ($w === "none") {
@@ -839,6 +856,9 @@ class APISpec_Batch {
             }
         }
         $this->cur_scope[] = $names;
+        if ($note !== "") {
+            $this->cur_scope_note[empty($names) ? "none" : join(" ", $names)] = $note;
+        }
     }
 
     /** Scope bits granted by holding every scope in `$names` at once. OpenID
@@ -924,6 +944,11 @@ class APISpec_Batch {
             $sec[] = (object) [];
         }
         $x->security = $sec;
+        // OpenAPI reads every key of a security requirement as a scheme name,
+        // so per-alternative notes live beside `security`, not inside it
+        if (!empty($this->cur_scope_note)) {
+            $x->{"x-scope-notes"} = (object) $this->cur_scope_note;
+        }
     }
 
     /** @param string $params
@@ -934,11 +959,12 @@ class APISpec_Batch {
         $last_field = "";
         while (true) {
             // `* scope` is matched on its own: scope names contain `:`, which
-            // the field-name pattern excludes.
-            if (preg_match('/\G\* scope[ \t]++([^\n]*+)(?:\n|\z)(?:[ \t]*+\n)*+/', $params, $m, 0, $pos)) {
+            // the field-name pattern excludes. Indented lines that follow are
+            // the alternative's note.
+            if (preg_match('/\G\* scope[ \t]++([^\n]*+)(?:\n|\z)((?:(?:[ \t]*+\n)*+  [^\n]*+(?:\n|\z))*+)(?:[ \t]*+\n)*+/', $params, $m, 0, $pos)) {
                 $pos += strlen($m[0]);
                 if (!$response) {
-                    $this->add_scope_alternative($m[1]);
+                    $this->add_scope_alternative($m[1], $m[2]);
                 }
                 continue;
             }

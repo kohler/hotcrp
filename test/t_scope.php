@@ -344,6 +344,83 @@ class Scope_Tester {
         MailChecker::clear();
     }
 
+    function test_administrator_edit_requires_admin_scope() {
+        // editing a submission one did not write is administrator privilege,
+        // so a token needs `submeta:admin`, as in the `contact` assigner
+        $u_kohler = $this->conf->checked_user_by_email("kohler@seas.harvard.edu");
+        $p3 = $this->conf->checked_paper_by_id(3);
+        xassert(!$p3->has_author($this->u_chair));
+        xassert(!$p3->has_author($u_kohler));
+        $title = $p3->title;
+        MailChecker::clear();
+
+        foreach (["submeta:write", "write"] as $scope) {
+            $this->u_chair->set_scope($scope);
+            $p3 = $this->u_chair->checked_paper_by_id(3);
+            xassert($this->u_chair->allow_admin($p3));
+            xassert(!$this->u_chair->allow_manage($p3));
+            xassert(!$this->u_chair->allow_edit_paper($p3));
+            xassert(!$this->u_chair->can_edit_paper($p3));
+            xassert(!$this->u_chair->can_withdraw_paper($p3));
+            $whynot = $this->u_chair->perm_allow_edit_paper($p3);
+            xassert_eqq($whynot["scope"] ?? null, TokenScope::S_SUB_ADMIN);
+
+            $jr = call_api("=paper", $this->u_chair, self::contact_json_qreq(3, $u_kohler->email));
+            xassert_eqq($jr->ok, false);
+            xassert_str_contains(self::message_text($jr), "submeta:admin");
+            $jr = call_api("=paper", $this->u_chair, self::contact_form_qreq(3, $u_kohler, true));
+            xassert_eqq($jr->ok, false);
+            xassert_str_contains(self::message_text($jr), "submeta:admin");
+            $jr = call_api("=paper", $this->u_chair, TestQreq::post_json(["pid" => 3, "title" => "Retitled without admin scope"], ["p" => 3]));
+            xassert_eqq($jr->ok, false);
+            $jr = call_api("=paper", $this->u_chair, TestQreq::post_json(["pid" => 3, "status" => ["withdrawn" => true]], ["p" => 3]));
+            xassert_eqq($jr->ok, false);
+            // (a bare save does not make the administrator a contact)
+            $jr = call_api("=paper", $this->u_chair, TestQreq::post_json(["pid" => 3], ["p" => 3]));
+            xassert_eqq($jr->ok, false);
+            $jr = call_api("=assign", $this->u_chair, self::contact_assign_qreq(3, $u_kohler, true));
+            xassert_eqq($jr->ok, false);
+            xassert_str_contains(self::message_text($jr), "can’t administer");
+
+            $p3 = $this->conf->checked_paper_by_id(3);
+            xassert_eqq($p3->title, $title);
+            xassert_eqq($p3->timeWithdrawn, 0);
+            xassert(!$p3->has_author($u_kohler));
+            xassert(!$p3->has_author($this->u_chair));
+        }
+        MailChecker::check0();
+
+        // admin scope suffices, and does not make the administrator a contact
+        // (`document:admin` is equivalent to `submission:admin`)
+        $this->u_chair->set_scope("document:admin");
+        xassert($this->u_chair->allow_edit_paper($this->u_chair->checked_paper_by_id(3)));
+        $this->u_chair->set_scope("submeta:admin");
+        $p3 = $this->u_chair->checked_paper_by_id(3);
+        xassert($this->u_chair->allow_edit_paper($p3));
+        $jr = call_api("=paper", $this->u_chair, self::contact_form_qreq(3, $u_kohler, true));
+        xassert_eqq($jr->ok, true);
+        xassert_eqq($jr->change_list, ["contacts"]);
+        $p3 = $this->conf->checked_paper_by_id(3);
+        xassert($p3->has_author($u_kohler));
+        xassert(!$p3->has_author($this->u_chair));
+        $jr = call_api("=paper", $this->u_chair, self::contact_form_qreq(3, $u_kohler, false));
+        xassert_eqq($jr->ok, true);
+        xassert_eqq($jr->change_list, ["contacts"]);
+        xassert(!$this->conf->checked_paper_by_id(3)->has_author($u_kohler));
+
+        // administrators edit their own submissions with write scope
+        $this->u_chair->set_scope();
+        xassert_assign($this->u_chair, "action,paper,email\ncontact,3,{$this->u_chair->email}\n");
+        $this->u_chair->set_scope("submeta:write");
+        $p3 = $this->u_chair->checked_paper_by_id(3);
+        xassert($p3->has_author($this->u_chair));
+        xassert($this->u_chair->allow_edit_paper($p3));
+        $this->u_chair->set_scope();
+        xassert_assign($this->u_chair, "action,paper,email\nclearcontact,3,{$this->u_chair->email}\n");
+        xassert(!$this->conf->checked_paper_by_id(3)->has_author($this->u_chair));
+        MailChecker::clear();
+    }
+
     function test_potential_conflicts_scope() {
         // Previewing potential conflicts for unsaved authors runs the save
         // machinery, so it requires write scope; reporting them for the
@@ -367,6 +444,13 @@ class Scope_Tester {
             xassert(!isset($resp->content["potential_conflicts"]));
 
             $u->set_scope("submission:write");
+            if (!$this->p1->has_author($u)) {
+                // an administrator who is not an author needs admin scope
+                $resp = call_api_result("potentialconflicts", $u, TestQreq::get($preview));
+                self::xassert_scope_error($resp, "submeta:admin");
+                xassert(!isset($resp->content["potential_conflicts"]));
+                $u->set_scope("submission:admin");
+            }
             xassert_eqq(self::potential_conflict_emails(call_api("potentialconflicts", $u, TestQreq::get(["p" => 1]))), $saved);
             xassert_eqq(self::potential_conflict_emails(call_api("potentialconflicts", $u, TestQreq::get($preview))), $unsaved);
             $u->set_scope();

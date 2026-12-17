@@ -170,6 +170,7 @@ existing submission, set the submission JSON’s `if_unmodified_since` to
 `0`.
 
 * scope submeta:write
+* scope submeta:admin - if editing a submission as an administrator
 * body application/json paper: A submission object sent as a raw JSON body.
 
     * oneof body

@@ -1681,7 +1681,6 @@
 
                             "document:read": "Read documents — submission PDFs and attachments — and the submission metadata needed to locate them.",
                             "document:write": "Read and upload documents, and modify the submissions they belong to.",
-                            "document:admin": "Read and upload documents with document administrator privilege.",
 
                             "submission:read": "Read submissions and their documents.",
                             "submission:write": "Read and modify submissions and their documents.",

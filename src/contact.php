@@ -3990,8 +3990,10 @@ final class Contact extends ContactPermissions implements JsonSerializable {
             }
         }
 
-        // check author allowance
-        if (($allow_administer || $ci->conflictType >= CONFLICT_AUTHOR)
+        // check author allowance (an administrator who is not an author
+        // needs `submeta:admin` scope)
+        if ((($cif & PCI::CIF_ALLOW_MANAGE) !== 0
+             || $ci->conflictType >= CONFLICT_AUTHOR)
             && ($ci->scope_bits & TS::S_SUB_WRITE) !== 0) {
             $cif |= PCI::CIF_ALLOW_AUTHOR_EDIT;
         }
@@ -4435,7 +4437,8 @@ final class Contact extends ContactPermissions implements JsonSerializable {
     /** @return bool
      *
      * Is this user allowed to edit any part of `$prow` as an author or
-     * administrator, such as contacts? Checks `submeta:write` scope; ignores
+     * administrator, such as contacts? Checks `submeta:write` scope, and
+     * `submeta:admin` scope for administrators who are not authors; ignores
      * deadlines and submission state. */
     function allow_edit_paper(PaperInfo $prow) {
         return $this->rights($prow)->allow_author_edit();
@@ -4479,6 +4482,9 @@ final class Contact extends ContactPermissions implements JsonSerializable {
         if (!$rights->allow_author_edit()) {
             if (!$rights->scope_allows(TS::S_SUB_WRITE)) {
                 $whyNot["scope"] = TS::S_SUB_WRITE;
+                return $whyNot;
+            } else if ($rights->allow_admin() && !$rights->allow_manage()) {
+                $whyNot["scope"] = TS::S_SUB_ADMIN;
                 return $whyNot;
             } else if ($prow->is_new()) {
                 $whyNot["signin"] = "paper:start";

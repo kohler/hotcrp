@@ -77,7 +77,7 @@ final class TokenScope {
         "write" => 0x333333333, "read" => 0x111111111, "admin" => -1,
         "paper:admin" => 0x7777777, "paper:write" => 0x3333333, "paper:read" => 0x1111111,
         "submission:admin" => 0x77, "submission:write" => 0x33, "submission:read" => 0x11,
-        "document:admin" => 0x73, "document:write" => 0x33, "document:read" => 0x11,
+        "document:admin" => 0x77, "document:write" => 0x33, "document:read" => 0x11,
         "review:admin" => 0x701, "review:write" => 0x301, "review:read" => 0x101,
         "tag:admin" => 0x7001, "tag:write" => 0x3001, "tag:read" => 0x1001,
         "comment:admin" => 0x70001, "comment:write" => 0x30001, "comment:read" => 0x10001,
