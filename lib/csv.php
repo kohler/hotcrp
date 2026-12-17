@@ -183,10 +183,10 @@ class CsvParser implements Iterator {
         return $len;
     }
 
-    /** @param resource|string|list<string>|list<list<string>> $x
+    /** @param resource|null|string|list<string>|list<list<string>> $x
      * @param int $type */
-    function __construct($x = "", $type = self::TYPE_COMMA) {
-        if ($x !== null && $x !== "") {
+    function __construct($x = null, $type = self::TYPE_COMMA) {
+        if ($x !== null) {
             $this->set_content($x);
         }
         $this->set_type($type & self::TYPEM_TYPES);
@@ -409,11 +409,13 @@ class CsvParser implements Iterator {
         return $this->header_truncated;
     }
 
-    /** @param list<string>|CsvRow $header
+    /** @param null|list<string>|CsvRow $header
      * @return $this */
     function set_header($header) {
         if ($header instanceof CsvRow) {
             $header = $header->as_list();
+        } else if ($header === null) {
+            $header = [];
         }
         if (count($header) > ($this->_max_columns ?? PHP_INT_MAX)) {
             $header = array_slice($header, 0, $this->_max_columns);
@@ -430,41 +432,38 @@ class CsvParser implements Iterator {
         //   are also available (“PaperID” -> “paperid”).
         // - Field names that contain spaces are also available with underscores
         //   when there’s no ambiguity (“paper ID” -> “paper_ID”).
-        if (is_array($header)) {
-            $hmap = $lchmap = [];
-            $has_lchmap = true;
-            foreach ($header as $i => $s) {
-                $s = (string) $s;
-                if ($s !== "") {
-                    $hmap[$s] = $i;
-                    if ($has_lchmap) {
-                        $lcs = strtolower($s);
-                        if (!isset($lchmap[$lcs])) {
-                            $lchmap[$lcs] = $lchmap[$s] = $i;
-                        } else {
-                            $has_lchmap = false;
-                        }
-                    }
-                }
+        $hmap = $lchmap = [];
+        $has_lchmap = true;
+        foreach ($header as $i => $s) {
+            $s = (string) $s;
+            if ($s === "") {
+                continue;
             }
+            $hmap[$s] = $i;
             if ($has_lchmap) {
-                $hmap = $lchmap;
-            }
-            $this->hmap = $hmap;
-            foreach ($hmap as $s => $i) {
-                if (strpos($s, " ") !== false) {
-                    $s = str_replace(" ", "_", simplify_whitespace($s));
-                    if ($s !== "" && !isset($this->hmap[$s])) {
-                        $this->hmap[$s] = $i;
-                    }
+                $lcs = strtolower($s);
+                if (!isset($lchmap[$lcs])) {
+                    $lchmap[$lcs] = $lchmap[$s] = $i;
+                } else {
+                    $has_lchmap = false;
                 }
             }
-        } else {
-            $this->hmap = [];
+        }
+        if ($has_lchmap) {
+            $hmap = $lchmap;
+        }
+        $this->hmap = $hmap;
+        foreach ($hmap as $s => $i) {
+            if (strpos($s, " ") !== false) {
+                $s = str_replace(" ", "_", simplify_whitespace($s));
+                if ($s !== "" && !isset($this->hmap[$s])) {
+                    $this->hmap[$s] = $i;
+                }
+            }
         }
 
         $this->xheader = [];
-        foreach ($this->header ?? [] as $i => $v) {
+        foreach ($this->header as $i => $v) {
             $this->xheader[] = $v !== "" ? $v : $i;
         }
 
@@ -516,9 +515,8 @@ class CsvParser implements Iterator {
         }
         if ($offset >= 0 && ($h = $this->header[$offset] ?? "") !== "") {
             return $h;
-        } else {
-            return $offset;
         }
+        return $offset;
     }
 
     /** @param int $offset

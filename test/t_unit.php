@@ -715,6 +715,141 @@ class Unit_Tester {
         xassert_eqq($csvr["Fungi"], "10");
     }
 
+    function test_csv_empty_content() {
+        $csv = new CsvParser("", CsvParser::TYPE_COMMA_HEADER);
+        xassert($csv->has_content());
+        xassert_array_eqq($csv->header(), []);
+        xassert_eqq($csv->next_row(), null);
+        xassert_eqq($csv->progress_max(), 0);
+
+        $csv = new CsvParser("\n\r\n\n", CsvParser::TYPE_COMMA_HEADER);
+        xassert_array_eqq($csv->header(), []);
+        xassert_eqq($csv->next_row(), null);
+
+        $csv = new CsvParser("");
+        $csv->set_header($csv->next_list());
+        xassert_array_eqq($csv->header(), []);
+        xassert_eqq($csv->next_row(), null);
+
+        $csv = new CsvParser([], CsvParser::TYPE_COMMA_HEADER);
+        xassert_array_eqq($csv->header(), []);
+        xassert_eqq($csv->next_row(), null);
+
+        $csv = new CsvParser(fopen("php://memory", "w+"), CsvParser::TYPE_COMMA_HEADER);
+        xassert_array_eqq($csv->header(), []);
+        xassert_eqq($csv->next_row(), null);
+
+        $n = 0;
+        foreach (new CsvParser("") as $row) {
+            ++$n;
+        }
+        xassert_eqq($n, 0);
+    }
+
+    function test_csv_header_only() {
+        $csv = new CsvParser("a,b\n", CsvParser::TYPE_COMMA_HEADER);
+        xassert_array_eqq($csv->header(), ["a", "b"]);
+        xassert_eqq($csv->next_row(), null);
+    }
+
+    function test_csv_no_content() {
+        $csv = new CsvParser;
+        xassert(!$csv->has_content());
+        $csv->set_content("a,b\n1,2\n");
+        xassert($csv->has_content());
+        $csv->set_header($csv->next_list());
+        xassert_eqq($csv->next_map(), ["a" => "1", "b" => "2"]);
+
+        $csv = new CsvParser(null, CsvParser::TYPE_TAB);
+        xassert(!$csv->has_content());
+        $csv->set_content("a\tb\n1\t2\n");
+        $csv->set_header($csv->next_list());
+        xassert_eqq($csv->next_map(), ["a" => "1", "b" => "2"]);
+    }
+
+    function test_csv_stream() {
+        $f = fopen("php://memory", "w+");
+        fwrite($f, "a,b\n1,2\n3");
+        rewind($f);
+        $csv = new CsvParser($f, CsvParser::TYPE_COMMA_HEADER);
+        xassert_eqq($csv->next_map(), ["a" => "1", "b" => "2"]);
+        xassert_eqq($csv->next_map(), ["a" => "3"]);
+        xassert_eqq($csv->next_map(), null);
+    }
+
+    function test_csv_iterate_rewind() {
+        $csv = new CsvParser("a,b\n\n1,2\n3,4\n", CsvParser::TYPE_COMMA_HEADER);
+        $x = [];
+        foreach ($csv as $row) {
+            $x[] = $row["b"];
+        }
+        foreach ($csv as $row) {
+            $x[] = $row["a"];
+        }
+        xassert_array_eqq($x, ["2", "4", "1", "3"]);
+    }
+
+    function test_csv_peek_list() {
+        $csv = new CsvParser("a\nb\n");
+        xassert_array_eqq($csv->peek_list(), ["a"]);
+        xassert_array_eqq($csv->next_list(), ["a"]);
+        xassert_array_eqq($csv->next_list(), ["b"]);
+        xassert_eqq($csv->peek_list(), null);
+    }
+
+    function test_csv_set_header_null() {
+        $csv = new CsvParser("x,y\n");
+        $csv->set_header(["p", "Q r"]);
+        xassert_eqq($csv->column("q_r"), 1);
+        $csv->set_header(null);
+        xassert_array_eqq($csv->header(), []);
+        xassert_eqq($csv->column("p"), -1);
+        xassert_eqq($csv->column("q_r"), -1);
+        xassert_array_eqq($csv->next_map(), ["x", "y"]);
+    }
+
+    function test_csv_set_header_twice() {
+        $csv = new CsvParser("First Name,Email\nA,a@x\n");
+        $csv->set_header($csv->next_list());
+        $csv->set_header(["first", "email"]);
+        $csvr = $csv->next_row();
+        xassert_eqq($csvr["first"], "A");
+        xassert_eqq($csvr["email"], "a@x");
+        xassert_eqq($csvr["First Name"], null);
+    }
+
+    function test_csv_header_names() {
+        $csv = new CsvParser("Butts,,Butt and  Money,butts2\n1,2,3,4\n");
+        $csv->set_header($csv->next_list());
+        xassert_eqq($csv->column("butts"), 0);
+        xassert_eqq($csv->column("Butts"), 0);
+        xassert_eqq($csv->column("butt_and_money"), 2);
+        xassert_eqq($csv->column_name(1), 1);
+        xassert_eqq($csv->column_name("butts2"), "butts2");
+        xassert_eqq($csv->column_at(1), 1);
+        xassert_eqq($csv->next_map(), ["Butts" => "1", 1 => "2", "Butt and  Money" => "3", "butts2" => "4"]);
+
+        // case-insensitive lookup is disabled when names differ only in case
+        $csv = new CsvParser("A,a\n1,2\n");
+        $csv->set_header($csv->next_list());
+        xassert_eqq($csv->column("A"), 0);
+        xassert_eqq($csv->column("a"), 1);
+    }
+
+    function test_csv_max_columns() {
+        $csv = new CsvParser("a,b,c\n1,2,3\n");
+        $csv->set_max_columns(2);
+        $csv->set_header($csv->next_list());
+        xassert_array_eqq($csv->header(), ["a", "b"]);
+        xassert($csv->header_truncated());
+    }
+
+    function test_csv_json_numeric_keys() {
+        $csv = CsvParser::make_json(json_decode('[{"0":"x","a":1}]'));
+        xassert_eqq($csv->column("a"), 1);
+        xassert_eqq($csv->next_row()["a"], "1");
+    }
+
     function test_csv_table_box() {
         $t = new CsvGenerator(CsvGenerator::TYPE_TABLE | CsvGenerator::TABLE_ASCII);
         $t->select(["id", "title"]);
