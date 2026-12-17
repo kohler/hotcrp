@@ -1217,6 +1217,40 @@ class Settings_Tester {
         xassert($sv->execute());
     }
 
+    function test_response_allow_attachments() {
+        $conf = $this->conf;
+        $old_responses = $conf->setting_data("responses");
+        try {
+            $conf->save_refresh_setting("responses", 1, '[{}, {"name":"Second"}]');
+            $sv = new SettingValues($this->u_chair);
+            xassert_eqq($conf->response_round_by_id(1)->allow_attachments, true);
+            xassert_eqq($sv->all_jsonv()->response[0]->allow_attachments, true);
+            xassert_eqq($sv->vstr('response/$/allow_attachments'), "1");
+
+            $sv = SettingValues::make_request($this->u_chair, [
+                "has_response" => 1, "response/1/id" => "1",
+                "has_response/1/allow_attachments" => 1
+            ]);
+            xassert($sv->execute(), $sv->full_feedback_text());
+            xassert_eqq($sv->saved_keys(), ["responses"]);
+            xassert_eqq($conf->response_round_by_id(1)->allow_attachments, false);
+            xassert_eqq($conf->response_round_by_id(2)->allow_attachments, true);
+
+            $sv = new SettingValues($this->u_chair);
+            $rounds = $sv->all_jsonv()->response;
+            xassert_eqq($rounds[0]->allow_attachments, false);
+            xassert_eqq($rounds[1]->allow_attachments, true);
+            $rounds[0]->allow_attachments = true;
+            $rounds[1]->allow_attachments = false;
+            $sv->add_json_string(json_encode(["response" => $rounds]));
+            xassert($sv->execute());
+            xassert_eqq($conf->response_round_by_id(1)->allow_attachments, true);
+            xassert_eqq($conf->response_round_by_id(2)->allow_attachments, false);
+        } finally {
+            $conf->save_refresh_setting("responses", $old_responses === null ? null : 1, $old_responses);
+        }
+    }
+
     function test_responses() {
         if ($this->conf->setting_data("responses")) {
             $this->conf->save_refresh_setting("responses", null);

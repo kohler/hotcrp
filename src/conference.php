@@ -2076,6 +2076,7 @@ class Conf {
             $rrd->wordlimit = $rrj->wl ?? $rrj->words ?? 500;
             $rrd->hard_wordlimit = $rrj->hwl
                 ?? ($rrj->truncate ?? false ? $rrd->wordlimit : 0);
+            $rrd->allow_attachments = $rrj->allow_attachments ?? true;
             if (($rrj->condition ?? "") !== "") {
                 $rrd->condition = $rrj->condition;
             }

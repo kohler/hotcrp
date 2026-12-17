@@ -69,6 +69,22 @@ class Search_Tester {
         xassert_eqq(PaperSearch::status_field_matcher($this->conf, "su")[0], "outcome");
     }
 
+    function test_response_attachment_completion() {
+        $conf = $this->conf;
+        $old = $conf->setting_data("responses");
+        try {
+            $conf->save_refresh_setting("responses", 1, '[{}, {"name":"Rebuttal","allow_attachments":false}, {"name":"Late-Round"}]');
+            $comp = Completion_API::search_completions($this->u_root, "has");
+            foreach (["has:response-attachment", "has:Rebuttalattachment", "has:Late-Round-attachment"] as $c) {
+                xassert_eqq(count(array_keys($comp, $c, true)), 1);
+                xassert_search($this->u_root, $c, "");
+            }
+            xassert(!in_array("has:1attachment", $comp, true));
+        } finally {
+            $conf->save_refresh_setting("responses", $old === null ? null : 1, $old);
+        }
+    }
+
     function test_round_completion() {
         $conf = $this->conf;
         $old = $conf->setting_data("tag_rounds");

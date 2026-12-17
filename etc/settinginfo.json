@@ -660,6 +660,10 @@
         "type": "nonnegint", "size": 5, "placeholder": "none", "default_value": 0
     },
     {
+        "name_pattern": "response/$/allow_attachments",
+        "title": "/Allow attachments", "type": "checkbox", "initial_value": 1
+    },
+    {
         "name_pattern": "response/$/instructions",
         "title": "/Instructions",
         "type": "htmlstring", "size": 3, "default_value": "auto",

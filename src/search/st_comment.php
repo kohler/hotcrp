@@ -24,13 +24,17 @@ class Comment_SearchTerm extends SearchTerm {
         $this->user = $user;
         $this->csm = $csm;
         $this->tags = $tags;
-        $this->type_mask = CommentInfo::CT_DRAFT;
+        $this->type_mask = $kwdef->draft === null ? 0 : CommentInfo::CT_DRAFT;
         if (!$kwdef->response || !$kwdef->comment) {
             $this->type_mask |= CommentInfo::CT_RESPONSE;
             $this->type_value |= $kwdef->comment ? 0 : CommentInfo::CT_RESPONSE;
         }
         if ($kwdef->draft) {
             $this->type_value |= CommentInfo::CT_DRAFT;
+        }
+        if ($kwdef->attachments ?? false) {
+            $this->type_mask |= CommentInfo::CT_HASDOC;
+            $this->type_value |= CommentInfo::CT_HASDOC;
         }
         $this->only_author = $kwdef->only_author;
         $this->commentRound = $kwdef->round;
@@ -80,6 +84,32 @@ class Comment_SearchTerm extends SearchTerm {
             "round" => $round,
             "draft" => $m[1] !== "" || $m[3] !== "",
             "only_author" => false,
+            "has" => ">0"
+        ];
+    }
+    /** @param array{string,string} $m */
+    static function response_attachment_factory($keyword, XtParams $xtp, $kwfj, $m) {
+        $round = null;
+        $name = $m[1];
+        if (strcasecmp($name, "response-") !== 0) {
+            if ($name !== "-" && str_ends_with($name, "-")) {
+                $name = substr($name, 0, -1);
+            }
+            $rrd = $xtp->conf->response_round($name);
+            if (!$rrd) {
+                return null;
+            }
+            $round = $rrd->id;
+        }
+        return (object) [
+            "name" => $keyword,
+            "parse_function" => "Comment_SearchTerm::parse",
+            "response" => true,
+            "comment" => false,
+            "round" => $round,
+            "draft" => null,
+            "only_author" => false,
+            "attachments" => true,
             "has" => ">0"
         ];
     }
@@ -154,6 +184,9 @@ class Comment_SearchTerm extends SearchTerm {
                 && ($crow->commentType & $this->type_mask) === $this->type_value
                 && ($this->commentRound === null || $crow->commentRound === $this->commentRound)
                 && (!$this->only_author || $crow->commentType >= CommentInfo::CTVIS_AUTHOR)
+                && (($this->type_value & CommentInfo::CT_HASDOC) === 0
+                    || ($this->user->can_view_comment_content($row, $crow)
+                        && $crow->has_viewable_attachments($this->user)))
                 && (!$this->tags || $this->tags->test((string) $crow->viewable_tags($this->user))))
                 ++$n;
         }
