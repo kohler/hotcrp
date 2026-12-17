@@ -1788,4 +1788,40 @@ class Scope_Tester {
 
         $conf->save_refresh_setting("rev_blind", $old_rev_blind);
     }
+
+    function test_user_scope_family() {
+        // reading and administering users needs `user` scope; other families,
+        // including `other:admin`, don’t suffice
+        $u = $this->u_chair;
+        $email = "mgbaker@cs.stanford.edu";
+        try {
+            foreach (["other:admin", "submission:admin", "settings:admin"] as $scope) {
+                $u->set_scope($scope);
+                self::xassert_scope_error(call_api_result("pc", $u, TestQreq::get([])), "user:read");
+                self::xassert_scope_error(call_api_result("account", $u, TestQreq::get(["email" => $email])), "user:read");
+                self::xassert_scope_error(call_api_result("=account", $u, TestQreq::post(["email" => $email, "enable" => 1])), "user:admin");
+            }
+
+            $u->set_scope("user:read");
+            xassert_eqq(call_api_result("pc", $u, TestQreq::get([]))->response_code(), 200);
+            xassert_eqq(call_api_result("account", $u, TestQreq::get(["email" => $email]))->response_code(), 200);
+            self::xassert_scope_error(call_api_result("=account", $u, TestQreq::post(["email" => $email, "enable" => 1])), "user:admin");
+
+            // `read` and `write` include the user family, but not `user:admin`
+            xassert(TokenScope::parse("read", null)->allows(TokenScope::S_USER_READ));
+            xassert(!TokenScope::parse("read", null)->allows(TokenScope::S_USER_WRITE));
+            xassert(TokenScope::parse("write", null)->allows(TokenScope::S_USER_WRITE));
+            xassert(!TokenScope::parse("write", null)->allows(TokenScope::S_USER_ADMIN));
+            $u->set_scope("write");
+            xassert_eqq(call_api_result("pc", $u, TestQreq::get([]))->response_code(), 200);
+            self::xassert_scope_error(call_api_result("=account", $u, TestQreq::post(["email" => $email, "enable" => 1])), "user:admin");
+
+            $u->set_scope("user:admin");
+            $jr = call_api_result("=account", $u, TestQreq::post(["email" => $email, "enable" => 1]));
+            xassert_eqq($jr->response_code(), 200);
+            xassert_eqq($jr->get("disabled"), false);
+        } finally {
+            $u->set_scope();
+        }
+    }
 }

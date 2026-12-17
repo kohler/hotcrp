@@ -1692,6 +1692,17 @@ class ReviewAPI_Tester {
             xassert($u2->is_explicitly_disabled());
         }
 
+        // ...but only with `user:admin` scope
+        $email2b = "fresh.reviewer2b@example.edu";
+        $this->u_chair->set_scope("review:admin");
+        $jr = call_api_result("=review", $this->u_chair,
+            ["u" => $email2b, "OveMer" => "2", "RevExp" => "1", "ready" => "1", "disable_users" => 1], $prow);
+        $this->u_chair->set_scope();
+        xassert_eqq($jr->content["ok"] ?? null, false);
+        xassert_eqq($jr->status, 403);
+        xassert_str_contains(json_encode($jr->content["message_list"] ?? []), "user:admin");
+        xassert(!$conf->fresh_user_by_email($email2b));
+
         // a non-administrator cannot conjure a reviewer this way
         $email3 = "fresh.reviewer3@example.edu";
         $jr = call_api_result("=review", $this->u_estrin,

@@ -1706,9 +1706,13 @@
                             "reaction:write": "Read and record the caller’s own review ratings and other reactions.",
                             "reaction:admin": "Read and change review ratings and other reactions with administrator privilege, including clearing all ratings on a review.",
 
-                            "other:read": "Read everything not covered by another family: users, search metadata, the meeting tracker, notifications, and session state.",
+                            "user:read": "Read users and accounts, such as the PC list.",
+                            "user:write": "Read users, and modify the caller’s own account, such as accepting clickthrough agreements.",
+                            "user:admin": "Read users and modify accounts with administrator privilege, such as disabling or enabling accounts.",
+
+                            "other:read": "Read everything not covered by another family: search metadata, the meeting tracker, notifications, and session state.",
                             "other:write": "Read and modify everything not covered by another family.",
-                            "other:admin": "Read and modify everything not covered by another family, with administrator privilege — including modifying accounts other than the caller’s.",
+                            "other:admin": "Read and modify everything not covered by another family, with administrator privilege.",
 
                             "settings:read": "Read site settings.",
                             "settings:write": "Read site settings. Modifying settings requires `settings:admin`, since any settings change is an administrative act.",

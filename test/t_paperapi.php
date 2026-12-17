@@ -1274,6 +1274,41 @@ class PaperAPI_Tester {
         xassert($u->is_explicitly_disabled());
     }
 
+    function test_disable_users_requires_other_admin_scope() {
+        // `disable_users` administers accounts, so a token needs `user:admin`
+        $victim = $this->conf->checked_user_by_email("nickm@ee.stanford.edu");
+        xassert($victim->is_placeholder());
+        xassert(!$victim->is_explicitly_disabled());
+        xassert(!$this->conf->checked_paper_by_id(1)->has_author($victim));
+        $fresh = "disable-users-scope@_.com";
+        xassert(!$this->conf->fresh_user_by_email($fresh));
+
+        try {
+            $this->u_chair->set_scope("submission:admin");
+            $jr = call_api("=paper", $this->u_chair, TestQreq::post_json(["pid" => 1, "contacts" => [$victim->email => true, $fresh => true]], ["p" => 1, "disable_users" => 1]));
+            xassert_eqq($jr->ok, false);
+            xassert_eqq($jr->status_code ?? null, 403);
+            xassert_str_contains(json_encode($jr->message_list ?? []), "user:admin");
+            $victim = $this->conf->fresh_user_by_email($victim->email);
+            xassert(!$victim->is_explicitly_disabled());
+            xassert(!$this->conf->checked_paper_by_id(1)->has_author($victim));
+            xassert(!$this->conf->fresh_user_by_email($fresh));
+
+            // `user:admin` suffices
+            $this->u_chair->set_scope("submission:admin user:admin");
+            $jr = call_api("=paper", $this->u_chair, TestQreq::post_json(["pid" => 1, "contacts" => [$fresh => true]], ["p" => 1, "disable_users" => 1]));
+            xassert_eqq($jr->ok, true);
+            $u = $this->conf->fresh_user_by_email($fresh);
+            xassert($u && $u->is_explicitly_disabled());
+        } finally {
+            $this->u_chair->set_scope();
+            if ($this->conf->checked_paper_by_id(1)->has_author($fresh)) {
+                $jr = call_api("=paper", $this->u_chair, TestQreq::post_json(["pid" => 1, "contacts" => [$fresh => false]], ["p" => 1]));
+                xassert_eqq($jr->ok, true);
+            }
+        }
+    }
+
     function test_dryrun_users_cdb() {
         if (!($cdb = $this->conf->contactdb())) {
             return;

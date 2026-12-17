@@ -18,6 +18,13 @@ HotCRP NEWS
       use `PaperTable::ps_label_id()` for sidebar section labels. See
       `devel/manual/css.md`.
 
+    * API token scopes have a new `user` family (`user:read`, `user:write`,
+      `user:admin`) for users and accounts. `GET /user`, `GET /pc`,
+      `GET /account`, and `GET /mentioncompletion` require `user:read`;
+      `POST /clickthrough` requires `user:write`; and `POST /account` and the
+      `disable_users` parameter require `user:admin`. Tokens scoped with
+      `other:*` no longer reach these endpoints.
+
 * Features
 
     * Submission JSON can change tags and submission classes, using the

@@ -225,6 +225,9 @@ class Paper_API extends MessageSet {
         $this->ignore_unwritable_fields = friendly_boolean($qreq->ignore_unwritable_fields) ?? false;
         if ($this->user->privChair) {
             if (friendly_boolean($qreq->disable_users)) {
+                if (!$this->user->scope_allows(TokenScope::S_USER_ADMIN)) {
+                    JsonResult::make_scope_error($qreq, TokenScope::S_USER_ADMIN, "<0>The `disable_users` parameter requires scope `user:admin`")->complete();
+                }
                 $this->disable_users = true;
             }
             if (friendly_boolean($qreq->add_topics)) {

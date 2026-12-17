@@ -375,7 +375,7 @@
                         "schema": {
                             "type": "boolean"
                         },
-                        "description": "True disables any newly-created users.\n\nWhen an administrator creates submissions on behalf of other people, HotCRP\nnormally creates accounts for any new contacts named in the input. Set\n`disable_users=1` to create those accounts as *disabled*: the new users cannot\nsign in or receive email until an administrator explicitly enables them. This\nis useful when importing submissions in bulk and you don’t yet want to notify\nthe people involved.",
+                        "description": "True disables any newly-created users.\n\nWhen an administrator creates submissions on behalf of other people, HotCRP\nnormally creates accounts for any new contacts named in the input. Set\n`disable_users=1` to create those accounts as *disabled*: the new users cannot\nsign in or receive email until an administrator explicitly enables them. This\nis useful when importing submissions in bulk and you don’t yet want to notify\nthe people involved. Placeholder accounts for people who have never signed\nin are also disabled when they become authors or contacts. Requires\n`user:admin` scope.",
                         "x-badges": [
                             {
                                 "name": "Site admin only"
@@ -822,7 +822,7 @@
                         "schema": {
                             "type": "boolean"
                         },
-                        "description": "True disables any newly-created users",
+                        "description": "True disables any newly-created users. Requires\n`user:admin` scope.",
                         "x-badges": [
                             {
                                 "name": "Site admin only"
@@ -6233,7 +6233,7 @@
                         "schema": {
                             "type": "boolean"
                         },
-                        "description": "True disables any newly-created users.",
+                        "description": "True disables any newly-created users. Requires\n`user:admin` scope.",
                         "x-badges": [
                             {
                                 "name": "Admin only"
@@ -6677,7 +6677,7 @@
                         "schema": {
                             "type": "boolean"
                         },
-                        "description": "True disables any newly-created users.",
+                        "description": "True disables any newly-created users. Requires\n`user:admin` scope.",
                         "x-badges": [
                             {
                                 "name": "Admin only"
@@ -8552,7 +8552,7 @@
                 "security": [
                     {
                         "oauth2": [
-                            "other:read"
+                            "user:read"
                         ]
                     },
                     {
@@ -8964,7 +8964,7 @@
                 "security": [
                     {
                         "oauth2": [
-                            "other:read"
+                            "user:read"
                         ]
                     },
                     {
@@ -9110,7 +9110,7 @@
                 "security": [
                     {
                         "oauth2": [
-                            "other:read"
+                            "user:read"
                         ]
                     },
                     {
@@ -9199,7 +9199,7 @@
                 "security": [
                     {
                         "oauth2": [
-                            "other:read"
+                            "user:read"
                         ]
                     },
                     {
@@ -9286,7 +9286,7 @@
                 "security": [
                     {
                         "oauth2": [
-                            "other:admin"
+                            "user:admin"
                         ]
                     },
                     {
@@ -9400,7 +9400,7 @@
                 "security": [
                     {
                         "oauth2": [
-                            "other:write"
+                            "user:write"
                         ]
                     },
                     {
@@ -13454,9 +13454,12 @@
                             "reaction:read": "Read review ratings and other reactions.",
                             "reaction:write": "Read and record the caller’s own review ratings and other reactions.",
                             "reaction:admin": "Read and change review ratings and other reactions with administrator privilege, including clearing all ratings on a review.",
-                            "other:read": "Read everything not covered by another family: users, search metadata, the meeting tracker, notifications, and session state.",
+                            "user:read": "Read users and accounts, such as the PC list.",
+                            "user:write": "Read users, and modify the caller’s own account, such as accepting clickthrough agreements.",
+                            "user:admin": "Read users and modify accounts with administrator privilege, such as disabling or enabling accounts.",
+                            "other:read": "Read everything not covered by another family: search metadata, the meeting tracker, notifications, and session state.",
                             "other:write": "Read and modify everything not covered by another family.",
-                            "other:admin": "Read and modify everything not covered by another family, with administrator privilege — including modifying accounts other than the caller’s.",
+                            "other:admin": "Read and modify everything not covered by another family, with administrator privilege.",
                             "settings:read": "Read site settings.",
                             "settings:write": "Read site settings. Modifying settings requires `settings:admin`, since any settings change is an administrative act.",
                             "settings:admin": "Read and modify site settings.",

@@ -196,7 +196,9 @@ existing submission, set the submission JSON’s `if_unmodified_since` to
     `disable_users=1` to create those accounts as *disabled*: the new users cannot
     sign in or receive email until an administrator explicitly enables them. This
     is useful when importing submissions in bulk and you don’t yet want to notify
-    the people involved.
+    the people involved. Placeholder accounts for people who have never signed
+    in are also disabled when they become authors or contacts. Requires
+    `user:admin` scope.
 
     * badge siteadmin
 * param add_topics boolean: True automatically adds topics from input papers to
@@ -368,7 +370,8 @@ be applied to all papers returned by the `q` search query.
 * param dry_run dry_run_mode: True checks input for errors, but does not save changes; `if_warning` saves only if there are no errors or warnings, `if_error` only if there are no errors
 * param ignore_unwritable_fields boolean: True ignores attempts to modify
   unwritable fields.
-* param disable_users boolean: True disables any newly-created users
+* param disable_users boolean: True disables any newly-created users. Requires
+  `user:admin` scope.
 
     * badge siteadmin
 * param add_topics boolean: True automatically adds topics from input papers

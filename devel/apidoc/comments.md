@@ -372,7 +372,7 @@ present): `s` is offered immediately, while `sm1` is offered only once the user
 has typed at least one character. PC members use `sm1`, so the entire committee
 is not listed unprompted; authors and other direct participants use `s`.
 
-* scope other:read
+* scope user:read
 * param ?p pid: Submission whose participants may be mentioned.
 * response mentioncompletion [object]: Mention candidates, as autocompleter items.
 

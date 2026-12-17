@@ -534,6 +534,9 @@ class Review_API extends MessageSet {
         $this->notify = friendly_boolean($qreq->notify) !== false;
         $this->create_users = friendly_boolean($qreq->create_users);
         if ($this->user->privChair && friendly_boolean($qreq->disable_users)) {
+            if (!$this->user->scope_allows(TokenScope::S_USER_ADMIN)) {
+                JsonResult::make_scope_error($qreq, TokenScope::S_USER_ADMIN, "<0>The `disable_users` parameter requires scope `user:admin`")->complete();
+            }
             $this->disable_users = true;
         }
         // batch-wide (and JSON single) concurrency preconditions; a review

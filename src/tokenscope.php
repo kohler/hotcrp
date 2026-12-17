@@ -23,35 +23,38 @@ final class TokenSubsetScope {
 }
 
 final class TokenScope {
-    const S_SUB_READ = 0x1;
-    const S_SUB_WRITE = 0x2;
-    const S_SUB_ADMIN = 0x4;
-    const S_DOC_READ = 0x10;
-    const S_DOC_WRITE = 0x20;
-    const S_DOC_ADMIN = 0x40;
-    const S_REV_READ = 0x100;
-    const S_REV_WRITE = 0x200;
-    const S_REV_ADMIN = 0x400;
-    const S_TAG_READ = 0x1000;
-    const S_TAG_WRITE = 0x2000;
-    const S_TAG_ADMIN = 0x4000;
-    const S_CMT_READ = 0x10000;
-    const S_CMT_WRITE = 0x20000;
-    const S_CMT_ADMIN = 0x40000;
-    const S_PREF_READ = 0x100000;
-    const S_PREF_WRITE = 0x200000;
-    const S_PREF_ADMIN = 0x400000;
-    const S_REACT_READ = 0x1000000;
-    const S_REACT_WRITE = 0x2000000;
-    const S_REACT_ADMIN = 0x4000000;
-    const S_PAPER_ADMIN = 0x7777777; // {SUB+DOC+REV+TAG+CMT+PREF+REACT}_ADMIN
-    const S_OTH_READ = 0x10000000;
-    const S_OTH_WRITE = 0x20000000;
-    const S_OTH_ADMIN = 0x40000000;
-    const S_SETTINGS_READ = 0x100000000;
-    const S_SETTINGS_WRITE = 0x200000000;
-    const S_SETTINGS_ADMIN = 0x400000000;
-    const S_ACTAS = 0x1000000000;
+    const S_SUB_READ = 0o1;
+    const S_SUB_WRITE = 0o2;
+    const S_SUB_ADMIN = 0o4;
+    const S_DOC_READ = 0o10;
+    const S_DOC_WRITE = 0o20;
+    const S_DOC_ADMIN = 0o40;
+    const S_REV_READ = 0o100;
+    const S_REV_WRITE = 0o200;
+    const S_REV_ADMIN = 0o400;
+    const S_TAG_READ = 0o1000;
+    const S_TAG_WRITE = 0o2000;
+    const S_TAG_ADMIN = 0o4000;
+    const S_CMT_READ = 0o1_0000;
+    const S_CMT_WRITE = 0o2_0000;
+    const S_CMT_ADMIN = 0o4_0000;
+    const S_PREF_READ = 0o10_0000;
+    const S_PREF_WRITE = 0o20_0000;
+    const S_PREF_ADMIN = 0o40_0000;
+    const S_REACT_READ = 0o100_0000;
+    const S_REACT_WRITE = 0o200_0000;
+    const S_REACT_ADMIN = 0o400_0000;
+    const S_PAPER_ADMIN = 0o777_7777; // {SUB+DOC+REV+TAG+CMT+PREF+REACT}_ADMIN
+    const S_OTH_READ = 0o1000_0000;
+    const S_OTH_WRITE = 0o2000_0000;
+    const S_OTH_ADMIN = 0o4000_0000;
+    const S_SETTINGS_READ = 0o1_0000_0000;
+    const S_SETTINGS_WRITE = 0o2_0000_0000;
+    const S_SETTINGS_ADMIN = 0o4_0000_0000;
+    const S_USER_READ = 0o10_0000_0000;
+    const S_USER_WRITE = 0o20_0000_0000;
+    const S_USER_ADMIN = 0o40_0000_0000;
+    const S_ACTAS = 0o100_0000_0000;
 
     const OIDC_OPENID = 1;
     const OIDC_EMAIL = 2;
@@ -74,19 +77,20 @@ final class TokenScope {
     static private $scopes = [
         "*" => -1, "all" => -1, "none" => 0,
         "openid" => -2, "email" => -3, "profile" => -5, "address" => -9, "phone" => -17,
-        "write" => 0x333333333, "read" => 0x111111111, "admin" => -1,
-        "paper:admin" => 0x7777777, "paper:write" => 0x3333333, "paper:read" => 0x1111111,
-        "submission:admin" => 0x77, "submission:write" => 0x33, "submission:read" => 0x11,
-        "document:admin" => 0x77, "document:write" => 0x33, "document:read" => 0x11,
-        "review:admin" => 0x701, "review:write" => 0x301, "review:read" => 0x101,
-        "tag:admin" => 0x7001, "tag:write" => 0x3001, "tag:read" => 0x1001,
-        "comment:admin" => 0x70001, "comment:write" => 0x30001, "comment:read" => 0x10001,
-        "preference:admin" => 0x700001, "preference:write" => 0x300001, "preference:read" => 0x100001,
-        "reaction:admin" => 0x7000001, "reaction:write" => 0x3000001, "reaction:read" => 0x1000001,
-        "other:admin" => 0x70000000, "other:write" => 0x30000000, "other:read" => 0x10000000,
-        "submeta:admin" => 0x7, "submeta:write" => 0x3, "submeta:read" => 0x1,
-        "settings:admin" => 0x700000000, "settings:write" => 0x300000000, "settings:read" => 0x100000000,
-        "actas" => 0x1000000000
+        "write" => 0o33_3333_3333, "read" => 0o11_1111_1111, "admin" => -1,
+        "paper:admin" => 0o777_7777, "paper:write" => 0o333_3333, "paper:read" => 0o111_1111,
+        "submission:admin" => 0o77, "submission:write" => 0o33, "submission:read" => 0o11,
+        "document:admin" => 0o77, "document:write" => 0o33, "document:read" => 0o11,
+        "review:admin" => 0o701, "review:write" => 0o301, "review:read" => 0o101,
+        "tag:admin" => 0o7001, "tag:write" => 0o3001, "tag:read" => 0o1001,
+        "comment:admin" => 0o7_0001, "comment:write" => 0o3_0001, "comment:read" => 0o1_0001,
+        "preference:admin" => 0o7_00001, "preference:write" => 0o30_0001, "preference:read" => 0o10_0001,
+        "reaction:admin" => 0o70_00001, "reaction:write" => 0o300_0001, "reaction:read" => 0o100_0001,
+        "other:admin" => 0o700_00000, "other:write" => 0o300_00000, "other:read" => 0o100_00000,
+        "submeta:admin" => 0o7, "submeta:write" => 0o3, "submeta:read" => 0o1,
+        "settings:admin" => 0o7_0000_0000, "settings:write" => 0o3_0000_0000, "settings:read" => 0o1_0000_0000,
+        "user:admin" => 0o70_0000_0000, "user:write" => 0o30_0000_0000, "user:read" => 0o10_0000_0000,
+        "actas" => 0o100_0000_0000
     ];
     static private $oidc_names = ["openid", "email", "profile", "address", "phone"];
 

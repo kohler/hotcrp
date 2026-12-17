@@ -239,7 +239,8 @@ withheld.
     * badge admin
 * param ?create_users boolean: False refuses to create an account for a reviewer
   who does not have one. Defaults to true, except for offline review forms.
-* param ?disable_users boolean: True disables any newly-created users.
+* param ?disable_users boolean: True disables any newly-created users. Requires
+  `user:admin` scope.
 
     * badge admin
 * param ?link_fields boolean: True means warnings contain fragment links to review fields.
@@ -423,7 +424,8 @@ particular, `if_vtag_match=0` requires that every saved review be newly created.
     * badge admin
 * param ?create_users boolean: False refuses to create an account for a reviewer
   who does not have one. Defaults to true, except for offline review forms.
-* param ?disable_users boolean: True disables any newly-created users.
+* param ?disable_users boolean: True disables any newly-created users. Requires
+  `user:admin` scope.
 
     * badge admin
 * response ?+status_list [review_update_status]: Per-review results, one entry per

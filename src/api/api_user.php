@@ -86,8 +86,8 @@ class User_API {
     }
 
     static function clickthrough(Contact $user, Qrequest $qreq) {
-        if (!$user->scope_allows(TokenScope::S_OTH_WRITE)) {
-            return JsonResult::make_scope_error($qreq, TokenScope::S_OTH_WRITE);
+        if (!$user->scope_allows(TokenScope::S_USER_WRITE)) {
+            return JsonResult::make_scope_error($qreq, TokenScope::S_USER_WRITE);
         } else if ($qreq->accept
                    && $qreq->clickthrough_id
                    && ($hash = HashAnalysis::sha1_hash_as_text($qreq->clickthrough_id))) {
@@ -115,8 +115,8 @@ class User_API {
     static private function account_disable(Contact $user, Contact $viewer, Qrequest $qreq, $disabled) {
         if (!$viewer->privChair) {
             return JsonResult::make_permission_error();
-        } else if (!$viewer->scope_allows(TokenScope::S_OTH_ADMIN)) {
-            return JsonResult::make_scope_error($qreq, TokenScope::S_OTH_ADMIN);
+        } else if (!$viewer->scope_allows(TokenScope::S_USER_ADMIN)) {
+            return JsonResult::make_scope_error($qreq, TokenScope::S_USER_ADMIN);
         } else if ($viewer->contactId === $user->contactId) {
             return JsonResult::make_error(400, "<0>You cannot disable your own account");
         }
@@ -131,8 +131,8 @@ class User_API {
     static private function account_sendinfo(Contact $user, Contact $viewer, Qrequest $qreq) {
         if (!$viewer->privChair) {
             return JsonResult::make_permission_error();
-        } else if (!$viewer->scope_allows(TokenScope::S_OTH_ADMIN)) {
-            return JsonResult::make_scope_error($qreq, TokenScope::S_OTH_ADMIN);
+        } else if (!$viewer->scope_allows(TokenScope::S_USER_ADMIN)) {
+            return JsonResult::make_scope_error($qreq, TokenScope::S_USER_ADMIN);
         }
         $user->activate_placeholder(false, $viewer);
         $prep = $user->prepare_mail("@accountinfo");
