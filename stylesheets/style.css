@@ -2459,6 +2459,9 @@ th.settings-simplehead {
 	padding-top: 16px;
 	padding-bottom: 16px;
 }
+.settings-xf-view :disabled {
+	pointer-events: none;
+}
 .settings-sf > .settings-xf-viewbox {
 	overflow-y: hidden;
 }
