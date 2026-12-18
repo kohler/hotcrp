@@ -4763,6 +4763,7 @@ function foldup(evt, opts) {
             opts.open = true;
             preventDefault = false;
             if (l.control
+                && !l.control.disabled
                 && (l.control.checkVisibility
                     ? l.control.checkVisibility()
                     : l.control.offsetParent !== null)) {

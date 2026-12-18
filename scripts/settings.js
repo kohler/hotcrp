@@ -141,7 +141,7 @@ function settings_disable_children(e) {
         if (this.type === "checkbox" || this.type === "radio" || this.type === "button")
             this.disabled = true;
         else if (this.type !== "select-one")
-            this.readonly = true;
+            this.readOnly = true;
         removeClass(this, "ui");
         this.removeAttribute("draggable");
         this.tabIndex = -1;
