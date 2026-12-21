@@ -775,7 +775,7 @@ class Comment_API extends MessageSet {
 
         // comments on the paper in hand share an importer, and thus its
         // index of the paper’s stored documents; a comment may retain only
-        // its own attachments by `docid`
+        // its own attachments, by `docid` or by hash
         if (!$this->docimporter || $this->docimporter->prow !== $this->prow) {
             $this->docimporter = (new DocumentImporter($this->prow, DTYPE_COMMENT, 0, $this, "docs"))
                 ->on_import([$this->docloc, "on_document_import"]);

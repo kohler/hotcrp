@@ -217,7 +217,9 @@ final class DocumentImporter {
         return $this;
     }
 
-    /** Restrict documents locatable by `docid`; null (default) allows any.
+    /** Restrict the stored documents this importer may reuse, whether named
+     * by `docid` or found by hash; null (default) allows any. Other uploads
+     * are stored afresh.
      * @param ?list<int> $ids
      * @return $this */
     function set_allowed_docids($ids) {
@@ -349,7 +351,8 @@ final class DocumentImporter {
     /** Return a stored, unfiltered document of this field given its ID
      * `$docid` (if positive) or else its binary hash `$hash`; the document
      * must also have `$hash`, MIME type `$mimetype`, and sanitized filename
-     * `$filename` where those are non-null.
+     * `$filename` where those are non-null. A hash finds only allowed
+     * documents (see `set_allowed_docids`).
      * @param int $docid
      * @param ?string $hash
      * @param ?string $mimetype
@@ -365,7 +368,9 @@ final class DocumentImporter {
             foreach ($this->_hash_index[$hash] ?? [] as $idmf) {
                 if (($docid <= 0 || $idmf[0] < $docid)
                     && ($mimetype === null || $idmf[1] === $mimetype)
-                    && ($filename === null || $idmf[2] === $filename)) {
+                    && ($filename === null || $idmf[2] === $filename)
+                    && ($this->allowed_docids === null
+                        || in_array($idmf[0], $this->allowed_docids, true))) {
                     $docid = $idmf[0];
                 }
             }
@@ -418,9 +423,8 @@ final class DocumentImporter {
      * @return ?DocumentInfo */
     private function _find_json_document($docj, $dj) {
         // check for existing document. A caller-supplied allowlist bounds which
-        // docids may be retained (docids are enumerable, so e.g. a comment may
-        // retain only its own attachments; hash is a possession capability and
-        // stays unscoped).
+        // stored documents may be retained, by docid or by hash (so e.g. a
+        // comment may retain only its own attachments).
         $docid = -1;
         if (isset($docj->docid)
             && is_int($docj->docid)

@@ -2289,6 +2289,68 @@ class Comments_Tester {
         MailChecker::clear();
     }
 
+    // Likewise, a hash finds only the same comment's attachments: knowing a
+    // file's contents doesn't reveal whether another comment on the paper,
+    // perhaps one the caller can't view, attached that file, or its name.
+    function test_comment_json_attachment_hash_scope() {
+        $paper3 = $this->conf->checked_paper_by_id(3);
+        $content = "HIDDEN ATTACHMENT " . bin2hex(random_bytes(8));
+        $hash = "sha2-" . hash("sha256", $content);
+
+        // comment A owns an attachment
+        $qreq = TestQreq::post_json(["text" => "A", "visibility" => "admin",
+            "docs" => [["filename" => "a-private-name.txt", "content" => $content]]]);
+        $j = call_api("=comment", $this->u_chair, $qreq, $paper3);
+        xassert($j->ok);
+        $cidA = (int) $j->comment->cid;
+        $didA = $j->comment->docs[0]->docid;
+
+        // comment B can't name A's attachment by hash
+        $qreq = TestQreq::post_json(["text" => "B", "visibility" => "admin",
+            "docs" => [["hash" => $hash]]]);
+        $jr = call_api_result("=comment", $this->u_chair, $qreq, $paper3);
+        xassert_eqq($jr->status, 400);
+        xassert_str_contains(MessageSet::feedback_text($jr->content["message_list"] ?? []), "without any content");
+        $qreq = TestQreq::post_json(["text" => "B", "visibility" => "admin"]);
+        $j = call_api("=comment", $this->u_chair, $qreq, $paper3);
+        xassert($j->ok);
+        $cidB = (int) $j->comment->cid;
+
+        // uploading the same content doesn't adopt A's attachment or its
+        // name: without a name, B's copy gets a default...
+        $qreq = TestQreq::post_json(["cid" => $cidB, "text" => "B", "visibility" => "admin",
+            "docs" => [["content" => $content]]]);
+        $j = call_api("=comment", $this->u_chair, $qreq, $paper3);
+        xassert($j->ok);
+        $d = $j->comment->docs[0];
+        xassert_neqq($d->docid, $didA);
+        xassert_eqq($d->filename ?? null, null);
+        xassert_eqq($d->unique_filename ?? null, "attachment.txt");
+        xassert_str_ends_with($d->siteurl ?? "", "/attachment.txt");
+        $paper3->load_comments();
+        $bdoc = $paper3->comment_by_id($cidB)->attachments()->document_by_filename("attachment.txt");
+        xassert($bdoc && $bdoc->content() === $content);
+        // ...and B gets its own copy even under A's name
+        $qreq = TestQreq::post_json(["cid" => $cidB, "text" => "B", "visibility" => "admin",
+            "docs" => [["filename" => "a-private-name.txt", "content" => $content]]]);
+        $j = call_api("=comment", $this->u_chair, $qreq, $paper3);
+        xassert($j->ok);
+        $didB = $j->comment->docs[0]->docid;
+        xassert_neqq($didB, $didA);
+
+        // B may name its own attachment by hash
+        $qreq = TestQreq::post_json(["cid" => $cidB, "text" => "B2", "visibility" => "admin",
+            "docs" => [["hash" => $hash]]]);
+        $j = call_api("=comment", $this->u_chair, $qreq, $paper3);
+        xassert($j->ok);
+        xassert_eqq($j->comment->docs[0]->docid, $didB);
+
+        $paper3->load_comments();
+        xassert_eqq($paper3->comment_by_id($cidA)->attachments()->document_ids(), [$didA]);
+        xassert_eqq($paper3->comment_by_id($cidB)->attachments()->document_ids(), [$didB]);
+        MailChecker::clear();
+    }
+
     // A comment may list only so many attachments (like an attachments
     // field), and one request upload only so many new ones among all the
     // comments it saves; within those bounds each costs bounded work.
