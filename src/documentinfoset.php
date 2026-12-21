@@ -77,9 +77,15 @@ class DocumentInfoSet implements ArrayAccess, IteratorAggregate, Countable {
         $this->_mimetype = $mimetype;
     }
 
-    /** @return ?DocumentInfo */
+    /** Add `$doc` under its filename; a document without a filename is
+     * named for its type, as in `attachment.pdf`.
+     * @return ?DocumentInfo */
     function add(DocumentInfo $doc) {
-        return $this->add_as($doc, $doc->filename ?? "");
+        $fn = $doc->filename ?? "";
+        if ($fn === "") {
+            $fn = "attachment" . Mimetype::extension($doc->mimetype ?? "");
+        }
+        return $this->add_as($doc, $fn);
     }
     /** @return null */
     private function _add_fail(DocumentInfo $doc, $fn) {
