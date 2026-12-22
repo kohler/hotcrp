@@ -150,6 +150,54 @@ class Tags_Tester {
         xassert_search_all($this->u_chair, "#nau1", "");
     }
 
+    function test_automatic_tag_search_references() {
+        // a search that refers to an automatic tag must not change that
+        // tag's own search
+        $sv = (new SettingValues($this->u_chair))->add_json_string('{
+            "automatic_tag": [
+                {"tag": "pna", "search": "1-10"},
+                {"tag": "pnb", "search": "#pna OR 15"},
+                {"tag": "pnc", "search": "#pna 21"},
+                {"tag": "pnd", "search": "(#pna) OR 22"},
+                {"tag": "pne", "search": "(#pna OR 23) AND (#pna OR 24)"},
+                {"tag": "pnf", "search": "#pna OR ti:zzzz OR 25"},
+                {"tag": "cna", "search": "ti:zzzz OR conflict:mgbaker"},
+                {"tag": "cnb", "search": "#cna OR conflict:mjh"}
+            ]
+        }');
+        xassert($sv->execute());
+        xassert_search_all($this->u_chair, "#pna sort:id", "1 2 3 4 5 6 7 8 9 10");
+        xassert_search_all($this->u_chair, "#pnb sort:id", "1 2 3 4 5 6 7 8 9 10 15");
+        xassert_search_all($this->u_chair, "#pnc sort:id", "1 2 3 4 5 6 7 8 9 10 21");
+        xassert_search_all($this->u_chair, "#pnd sort:id", "1 2 3 4 5 6 7 8 9 10 22");
+        xassert_search_all($this->u_chair, "#pne sort:id", "1 2 3 4 5 6 7 8 9 10");
+        xassert_search_all($this->u_chair, "#pnf sort:id", "1 2 3 4 5 6 7 8 9 10 25");
+        xassert_search_all($this->u_chair, "#cna sort:id", "3 18");
+        xassert_search_all($this->u_chair, "#cnb sort:id", "1 3 17 18 27 28");
+
+        // partial updates use each tag's cached search
+        $this->conf->update_automatic_tags(range(1, 30));
+        xassert_search_all($this->u_chair, "#pna sort:id", "1 2 3 4 5 6 7 8 9 10");
+        xassert_search_all($this->u_chair, "#pnb sort:id", "1 2 3 4 5 6 7 8 9 10 15");
+        xassert_search_all($this->u_chair, "#pnc sort:id", "1 2 3 4 5 6 7 8 9 10 21");
+        xassert_search_all($this->u_chair, "#pnd sort:id", "1 2 3 4 5 6 7 8 9 10 22");
+        xassert_search_all($this->u_chair, "#pne sort:id", "1 2 3 4 5 6 7 8 9 10");
+        xassert_search_all($this->u_chair, "#pnf sort:id", "1 2 3 4 5 6 7 8 9 10 25");
+        xassert_search_all($this->u_chair, "#cna sort:id", "3 18");
+        xassert_search_all($this->u_chair, "#cnb sort:id", "1 3 17 18 27 28");
+
+        $sv = (new SettingValues($this->u_chair))->add_json_string('{
+            "automatic_tag": [
+                {"tag": "pna", "delete": true}, {"tag": "pnb", "delete": true},
+                {"tag": "pnc", "delete": true}, {"tag": "pnd", "delete": true},
+                {"tag": "pne", "delete": true}, {"tag": "pnf", "delete": true},
+                {"tag": "cna", "delete": true}, {"tag": "cnb", "delete": true}
+            ]
+        }');
+        xassert($sv->execute());
+        xassert_search_all($this->u_chair, "#pna", "");
+    }
+
     function test_tag_patterns() {
         $sv = new SettingValues($this->u_chair);
         xassert_eqq($sv->oldv("tag_readonly"), "accept pcpaper reject");

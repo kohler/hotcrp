@@ -175,9 +175,16 @@ abstract class SearchTerm {
         return $this->pos1 !== null ? substr($q, $this->pos1, $this->pos2 - $this->pos1) : $q;
     }
 
-    /** @return bool */
-    function merge(SearchTerm $st) {
-        return false;
+    /** Return the disjunction of this term and `$st` as a single term, or null
+     * if they cannot be merged. Terms may be shared (for instance, `TagInfo`
+     * caches automatic tags’ searches), so this term is modified only if an
+     * earlier `merge()` with the same `$merge_id` created it; otherwise the
+     * result is a copy. Clones are shallow, so do not clone a merged term until
+     * its `$merge_id` is no longer in use.
+     * @param int $merge_id
+     * @return ?SearchTerm */
+    function merge(SearchTerm $st, $merge_id) {
+        return null;
     }
 
 
@@ -430,6 +437,15 @@ abstract class Op_SearchTerm extends SearchTerm {
     /** @var ?int */
     private $_nleaves;
 
+    /** @var int
+     * Last ID passed to `SearchTerm::merge()`. IDs are never reused. */
+    static private $last_merge_id = 0;
+
+    /** @return int */
+    static function next_merge_id() {
+        return ++self::$last_merge_id;
+    }
+
     // Deeper or wider operator trees evaluate in PHP; MariaDB cannot parse
     // very deep SQL, and its memory for one `where` clause grows with the
     // square of the number of subqueries
@@ -673,8 +689,10 @@ class Not_SearchTerm extends Op_SearchTerm {
 }
 
 class And_SearchTerm extends Op_SearchTerm {
-    /** @var ?PaperID_SearchTerm */
-    private $pn;
+    /** @var ?int */
+    private $pn_index;
+    /** @var ?int */
+    private $merge_id;
     /** @var ?bool */
     private $short_circuit;
 
@@ -693,10 +711,12 @@ class And_SearchTerm extends Op_SearchTerm {
             } else if ($qv instanceof True_SearchTerm) {
                 $this->short_circuit = $this->short_circuit ?? true;
             } else if ($qv->type === "pn" && $this->type === "space") {
-                if (!$this->pn) {
-                    $this->child[] = $this->pn = $qv;
+                if ($this->pn_index === null) {
+                    $this->pn_index = count($this->child);
+                    $this->child[] = $qv;
                 } else {
-                    $this->pn->merge($qv);
+                    $this->merge_id = $this->merge_id ?? self::next_merge_id();
+                    $this->child[$this->pn_index] = $this->child[$this->pn_index]->merge($qv, $this->merge_id);
                 }
             } else {
                 $this->child[] = $qv;
@@ -805,8 +825,10 @@ class And_SearchTerm extends Op_SearchTerm {
 }
 
 class Or_SearchTerm extends Op_SearchTerm {
-    /** @var ?PaperID_SearchTerm */
-    private $pn;
+    /** @var ?int */
+    private $pn_index;
+    /** @var ?int */
+    private $merge_id;
     /** @var bool */
     private $short_circuit = false;
 
@@ -823,15 +845,24 @@ class Or_SearchTerm extends Op_SearchTerm {
                 $this->short_circuit = true;
             } else if ($qv instanceof False_SearchTerm) {
                 // skip
-            } else if ($qv->type === "pn" && $this->type === "space") {
-                if (!$this->pn) {
-                    $this->child[] = $this->pn = $qv;
+            } else if ($qv->type === "pn") {
+                if ($this->pn_index === null) {
+                    $this->pn_index = count($this->child);
+                    $this->child[] = $qv;
                 } else {
-                    $this->pn->merge($qv);
+                    $this->merge_id = $this->merge_id ?? self::next_merge_id();
+                    $this->child[$this->pn_index] = $this->child[$this->pn_index]->merge($qv, $this->merge_id);
                 }
-            } else if (empty($this->child)
-                       || !$this->child[count($this->child) - 1]->merge($qv)) {
+            } else if (empty($this->child)) {
                 $this->child[] = $qv;
+            } else {
+                $this->merge_id = $this->merge_id ?? self::next_merge_id();
+                $last = count($this->child) - 1;
+                if (($mt = $this->child[$last]->merge($qv, $this->merge_id))) {
+                    $this->child[$last] = $mt;
+                } else {
+                    $this->child[] = $qv;
+                }
             }
         }
         return $this;
@@ -1970,17 +2001,25 @@ class Show_SearchTerm {
 class PaperID_SearchTerm extends SearchTerm {
     /** @var PaperIDSet */
     private $pidset;
+    /** @var ?int */
+    private $merge_id;
 
     function __construct() {
         parent::__construct("pn");
         $this->pidset = new PaperIDSet;
     }
-    function merge(SearchTerm $st) {
+    function merge(SearchTerm $st, $merge_id) {
         if (!($st instanceof PaperID_SearchTerm)) {
-            return false;
+            return null;
         }
-        $this->pidset->merge($st->pidset);
-        return true;
+        $mt = $this;
+        if ($this->merge_id !== $merge_id) {
+            $mt = clone $this;
+            $mt->pidset = clone $this->pidset;
+            $mt->merge_id = $merge_id;
+        }
+        $mt->pidset->merge($st->pidset);
+        return $mt;
     }
     /** @return PaperIDSet */
     function id_set() {

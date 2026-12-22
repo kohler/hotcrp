@@ -11,6 +11,8 @@ final class Conflict_SearchTerm extends SearchTerm {
     private $ispc;
     /** @var bool */
     private $self;
+    /** @var ?int */
+    private $merge_id;
 
     /** @param ContactCountMatcher $ccm
      * @param bool $ispc */
@@ -32,19 +34,25 @@ final class Conflict_SearchTerm extends SearchTerm {
         }
         return new Conflict_SearchTerm($srch->user, $ccm, $sword->kwdef->pc_only);
     }
-    function merge(SearchTerm $st) {
-        if ($st instanceof Conflict_SearchTerm
-            && $this->ccm->simplified_nonnegative_comparison() === ">0"
-            && $st->ccm->simplified_nonnegative_comparison() === ">0"
-            && $this->user === $st->user) {
-            foreach ($st->ccm->contact_set() as $cid) {
-                $this->ccm->add_contact($cid);
-            }
-            $this->ispc = $this->ispc && $st->ispc;
-            $this->self = $this->self && $st->self;
-            return true;
+    function merge(SearchTerm $st, $merge_id) {
+        if (!($st instanceof Conflict_SearchTerm)
+            || $this->ccm->simplified_nonnegative_comparison() !== ">0"
+            || $st->ccm->simplified_nonnegative_comparison() !== ">0"
+            || $this->user !== $st->user) {
+            return null;
         }
-        return false;
+        $mt = $this;
+        if ($this->merge_id !== $merge_id) {
+            $mt = clone $this;
+            $mt->ccm = clone $this->ccm;
+            $mt->merge_id = $merge_id;
+        }
+        foreach ($st->ccm->contact_set() as $cid) {
+            $mt->ccm->add_contact($cid);
+        }
+        $mt->ispc = $mt->ispc && $st->ispc;
+        $mt->self = $mt->self && $st->self;
+        return $mt;
     }
     function paper_requirements(&$options) {
         if (!$this->self) {

@@ -662,6 +662,14 @@ class Search_Tester {
         $srch = new PaperSearch($u, "(1 AND (2 AND 3)) OR (4 OR 5)");
         xassert_eqq(json_encode($srch->main_term()->debug_json()),
                     '{"type":"or","child":[{"type":"and","child":["pn","pn","pn"]},"pn"]}');
+        // OR collects paper IDs into one term, even if they are not adjacent
+        $srch = new PaperSearch($u, "1 OR ti:zzzz OR 3");
+        $j = $srch->main_term()->debug_json();
+        xassert_eqq($j["type"], "or");
+        xassert_eqq(count($j["child"]), 2);
+        xassert_eqq($j["child"][0], "pn");
+        xassert_eqq($j["child"][1]["type"], "ti");
+        xassert_eqq($srch->paper_ids(), [1, 3]);
         // nested THEN flattens; groups number left to right, and a THEN
         // nested inside an AND still contributes its groups
         $srch = new PaperSearch($u, "1 THEN (2 THEN 3)");

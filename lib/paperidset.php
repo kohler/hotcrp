@@ -111,6 +111,15 @@ final class PaperIDSet implements Countable {
 
     static private $error_printed = 0;
 
+    function __clone() {
+        // `add_range` modifies segments in place
+        foreach ($this->segs as $i => $seg) {
+            $this->segs[$i] = clone $seg;
+        }
+        // `pieces` may refer to the original segments
+        $this->pieces = null;
+    }
+
     /** Add the IDs from `$p0` through `$p1`, inclusive. If `$p0 > $p1`,
      * the IDs are added in descending order. `$explicit` marks IDs the user
      * named individually rather than as part of a range.
