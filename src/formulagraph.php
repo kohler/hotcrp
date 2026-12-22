@@ -702,16 +702,14 @@ class FormulaGraph extends MessageSet {
         $qn = count($this->queries);
         $q = strcasecmp(trim($dataset->q), "all") === 0 ? "" : $dataset->q;
         $this->queries[] = $q;
-        $style = $dataset->style;
-        if ($style === "by-tag" || $style === "default" || $style === "") {
-            $style = "";
-            $this->_qstyles_bytag[] = true;
-        } else if ($style === "plain") {
-            $style = "";
-            $this->_qstyles_bytag[] = false;
-        } else {
-            $this->_qstyles_bytag[] = false;
+        // browser uses style as a CSS class, so allow only known tag backgrounds;
+        // unknown styles act like `default`
+        $style = "";
+        if (str_starts_with($dataset->style, "tag-")
+            && ($ks = $this->conf->tags()->known_style(substr($dataset->style, 4), TagStyle::BG))) {
+            $style = "tag-{$ks->style}";
         }
+        $this->_qstyles_bytag[] = $style === "" && $dataset->style !== "plain";
         if ($style === "") {
             if (($n = $this->_qstyle_index % 4)) {
                 $style = "color" . $n;

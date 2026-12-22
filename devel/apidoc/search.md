@@ -355,8 +355,10 @@ given and disagrees, `gtype` wins and the response warns. For `multicdf`,
 
 The submissions to plot come from a search: supply `q` (and optionally `t`).
 Several series can be overlaid by numbering the searches `q1`, `q2`, …, with
-optional labels `s1`, `s2`, … and per-series scopes `t1`, `t2`, … (which
-override `t`).
+optional styles `s1`, `s2`, … and per-series scopes `t1`, `t2`, … (which
+override `t`). A style is `default` (color by submission tags), `plain`, or
+`tag-` followed by a background tag style, such as `tag-red` or
+`tag-rgb-00ff00`; unknown styles act like `default`.
 
 The response carries the graph in HotCRP’s internal plotting format—the axis
 descriptions (`x`, `y`), the resolved graph type `gtype`, a `data_format`
@@ -371,7 +373,7 @@ for general consumption. If the graph cannot be drawn, the response has
 * param ?xorder string: Ordering expression for the x-axis.
 * param ?q search_string: Search selecting the submissions to plot.
 * param ?t search_scope: Scope of search.
-* param ?s string: Label for the data series.
+* param ?s string: Style for the data series, such as `plain` or `tag-red`.
 * response gtype string: Graph type as drawn: `scatter`, `dot`, `ldot`, `cdf`, `cumfreq`, `bar`, `fraction`, or `box`. (`multicdf` graphs report `cdf`.)
 * response data_format string: Encoding of `data`: `cdf`, `xyis`, or `style_xyi`.
 * response data: The plotted data points; the exact shape depends on `data_format`.

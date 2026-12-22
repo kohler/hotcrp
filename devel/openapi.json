@@ -3167,7 +3167,7 @@
         "/graphdata": {
             "get": {
                 "summary": "Retrieve formula graph data",
-                "description": "Return the data behind a **formula graph** (HotCRP’s “Graphs” feature)—for\ninstance a scatter plot of one formula against another over a set of\nsubmissions. Available to PC members only.\n\n`x` (required) and `y` are formula expressions for the axes. `gtype` selects\nthe graph type: `scatter` (the default), `dot`, `ldot`, `cdf`, `multicdf`,\n`cumfreq`, `bar`, `fraction`, or `box`; several synonyms are also accepted,\nsuch as `ogive` for `cumfreq` and `count` for `bar`. The graph type may instead\nlead the `y` expression, as in `y=cdf` or `y=count ovemer`; if `gtype` is also\ngiven and disagrees, `gtype` wins and the response warns. For `multicdf`,\n`y` is the formula that splits the data into lines, as in\n`y=multicdf reviewer`.\n\nThe submissions to plot come from a search: supply `q` (and optionally `t`).\nSeveral series can be overlaid by numbering the searches `q1`, `q2`, …, with\noptional labels `s1`, `s2`, … and per-series scopes `t1`, `t2`, … (which\noverride `t`).\n\nThe response carries the graph in HotCRP’s internal plotting format—the axis\ndescriptions (`x`, `y`), the resolved graph type `gtype`, a `data_format`\nstring, and the `data` points—intended for the HotCRP graphing UI rather than\nfor general consumption. If the graph cannot be drawn, the response has\n`ok: false` and `message_list` explains why.\n",
+                "description": "Return the data behind a **formula graph** (HotCRP’s “Graphs” feature)—for\ninstance a scatter plot of one formula against another over a set of\nsubmissions. Available to PC members only.\n\n`x` (required) and `y` are formula expressions for the axes. `gtype` selects\nthe graph type: `scatter` (the default), `dot`, `ldot`, `cdf`, `multicdf`,\n`cumfreq`, `bar`, `fraction`, or `box`; several synonyms are also accepted,\nsuch as `ogive` for `cumfreq` and `count` for `bar`. The graph type may instead\nlead the `y` expression, as in `y=cdf` or `y=count ovemer`; if `gtype` is also\ngiven and disagrees, `gtype` wins and the response warns. For `multicdf`,\n`y` is the formula that splits the data into lines, as in\n`y=multicdf reviewer`.\n\nThe submissions to plot come from a search: supply `q` (and optionally `t`).\nSeveral series can be overlaid by numbering the searches `q1`, `q2`, …, with\noptional styles `s1`, `s2`, … and per-series scopes `t1`, `t2`, … (which\noverride `t`). A style is `default` (color by submission tags), `plain`, or\n`tag-` followed by a background tag style, such as `tag-red` or\n`tag-rgb-00ff00`; unknown styles act like `default`.\n\nThe response carries the graph in HotCRP’s internal plotting format—the axis\ndescriptions (`x`, `y`), the resolved graph type `gtype`, a `data_format`\nstring, and the `data` points—intended for the HotCRP graphing UI rather than\nfor general consumption. If the graph cannot be drawn, the response has\n`ok: false` and `message_list` explains why.\n",
                 "operationId": "graphdata",
                 "x-order": 52,
                 "tags": [
@@ -3254,7 +3254,7 @@
                         "schema": {
                             "type": "string"
                         },
-                        "description": "Label for the data series.",
+                        "description": "Style for the data series, such as `plain` or `tag-red`.",
                         "x-order": 6
                     }
                 ],

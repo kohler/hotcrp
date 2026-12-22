@@ -991,6 +991,35 @@ class Formulas_Tester {
         xassert_eqq($ds[0]->t, null);
     }
 
+    /** @param string $gtype
+     * @param ?string $fy
+     * @param string $style
+     * @return string */
+    private function graph_style_json($gtype, $fy, $style) {
+        $fg = new FormulaGraph($this->u_chair, $gtype, "pid", $fy);
+        $fg->add_dataset(new FormulaGraphDataset("1-10", "s", $style, ""));
+        $j = $fg->graph_json([]);
+        xassert(!empty($j["data"]));
+        return json_encode($j["data"], JSON_UNESCAPED_SLASHES);
+    }
+
+    function test_graph_dataset_style() {
+        foreach ([["scatter", "pid"], ["cdf", null], ["bar", "sum(1)"], ["box", "pid"]] as list($gt, $fy)) {
+            // known background styles are canonicalized
+            xassert_str_contains($this->graph_style_json($gt, $fy, "tag-red"), "\"tag-red\"");
+            xassert_str_contains($this->graph_style_json($gt, $fy, "tag-grey"), "\"tag-gray\"");
+            xassert_str_contains($this->graph_style_json($gt, $fy, "tag-RGB-0f0"), "\"tag-rgb-00ff00\"");
+
+            // other styles act like `default`
+            $default = $this->graph_style_json($gt, $fy, "default");
+            foreach (["tag-weight-1,html{background:url(//example.com/x)}/*",
+                      "tag-font-x{}", "tag-weight-700", "tag-bold",
+                      "tag-red tag-blue", "tag-red\n", "red", "hidden"] as $style) {
+                xassert_eqq($this->graph_style_json($gt, $fy, $style), $default);
+            }
+        }
+    }
+
     /** @param string $fx
      * @param string $fy
      * @param ?string $t
