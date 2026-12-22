@@ -161,10 +161,13 @@ class NavigationState {
         }
 
         // compute base_path_relative
+        // (a relative URL whose first segment contains `:` parses as a scheme)
         $path_slash = substr_count($nav->path, "/");
         if ($path_slash > 0 && !$doubleslash) {
             $nav->base_path_relative = str_repeat("../", $path_slash);
-        } else if ($nav->raw_page === "" || $doubleslash) {
+        } else if ($nav->raw_page === ""
+                   || $doubleslash
+                   || strpos($nav->raw_page, ":") !== false) {
             $nav->base_path_relative = $nav->base_path;
         } else {
             $nav->base_path_relative = "";
@@ -480,6 +483,10 @@ class NavigationState {
             $this->page = substr($this->page, 0, -4);
         }
         $this->path = (string) substr($path, $spos);
+        if ($this->site_path_relative === ""
+            && strpos($this->raw_page, ":") !== false) {
+            $this->site_path_relative = $this->site_path;
+        }
         return $this->page;
     }
 

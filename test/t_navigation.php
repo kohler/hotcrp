@@ -843,6 +843,58 @@ class Navigation_Tester {
         xassert_eqq($ns->path, "/");
     }
 
+    function test_colon_page_not_relative() {
+        // a page containing `:` must not start a relative URL, where it
+        // would be parsed as a scheme
+        $ns = NavigationState::make_server([
+            "HTTP_HOST" => "butt.com", "SERVER_PORT" => 80,
+            "SCRIPT_FILENAME" => __FILE__,
+            "REQUEST_URI" => "/fart/javascript:alert(1)?butt",
+            "SCRIPT_NAME" => "/fart"
+        ]);
+        xassert_eqq($ns->page, "javascript:alert(1)");
+        xassert_eqq($ns->base_path_relative, "/fart/");
+        xassert_eqq($ns->site_path_relative, "/fart/");
+        xassert_eqq($ns->siteurl($ns->raw_page), "/fart/javascript:alert(1)");
+
+        $ns = NavigationState::make_server([
+            "HTTP_HOST" => "butt.com", "SERVER_PORT" => 80,
+            "SCRIPT_FILENAME" => __FILE__,
+            "REQUEST_URI" => "/fart/javascript:alert(1)/barf",
+            "SCRIPT_NAME" => "/fart"
+        ]);
+        xassert_eqq($ns->page, "javascript:alert(1)");
+        xassert_eqq($ns->site_path_relative, "../");
+
+        $ns = NavigationState::make_server([
+            "HTTP_HOST" => "butt.com", "SERVER_PORT" => 80,
+            "SCRIPT_FILENAME" => __FILE__,
+            "REQUEST_URI" => "/fart/u/0/javascript:alert(1)",
+            "SCRIPT_NAME" => "/fart"
+        ]);
+        xassert_eqq($ns->shift_path_components(2), "javascript:alert(1)");
+        xassert_eqq($ns->site_path_relative, "/fart/u/0/");
+        xassert_eqq($ns->siteurl($ns->raw_page), "/fart/u/0/javascript:alert(1)");
+
+        // other pages still get an empty relative prefix
+        $ns = NavigationState::make_server([
+            "HTTP_HOST" => "butt.com", "SERVER_PORT" => 80,
+            "SCRIPT_FILENAME" => __FILE__,
+            "REQUEST_URI" => "/fart/barf?butt",
+            "SCRIPT_NAME" => "/fart"
+        ]);
+        xassert_eqq($ns->site_path_relative, "");
+
+        $ns = NavigationState::make_server([
+            "HTTP_HOST" => "butt.com", "SERVER_PORT" => 80,
+            "SCRIPT_FILENAME" => __FILE__,
+            "REQUEST_URI" => "/fart/u/0/barf",
+            "SCRIPT_NAME" => "/fart"
+        ]);
+        xassert_eqq($ns->shift_path_components(2), "barf");
+        xassert_eqq($ns->site_path_relative, "");
+    }
+
     function test_server_numbered_host() {
         $ns = NavigationState::make_server([
             "HTTP_HOST" => "example.com", "SERVER_PORT" => 8080,

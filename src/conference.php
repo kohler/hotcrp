@@ -4317,7 +4317,8 @@ class Conf {
         foreach ($param as $k => $v) {
             $x[$k] = $v;
         }
-        return $this->hoturl($qreq->page(), $x, $flags);
+        // the page name may come from the URL, so `=` is not a POST marker
+        return $this->hoturl(ltrim($qreq->page() ?? "", "="), $x, $flags);
     }
 
     /** @param Qrequest $qreq

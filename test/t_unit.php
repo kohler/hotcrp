@@ -60,6 +60,28 @@ class Unit_Tester {
         }
     }
 
+    function test_selfurl_page_not_post() {
+        $old_main = Qrequest::$main_request;
+        Qrequest::set_main_request(TestQreq::get());
+
+        // a leading `=` in a requested page name does not add `post`
+        foreach (["=profile", "==profile", "=?profile", "=http:evil.example", "="] as $page) {
+            $qreq = TestQreq::get(["q" => "x"])->set_page($page);
+            foreach ([0, Conf::HOTURL_SITEREL, Conf::HOTURL_ABSOLUTE] as $flags) {
+                xassert_not_str_contains($this->conf->selfurl($qreq, [], $flags), "post=");
+            }
+            xassert_not_str_contains($this->conf->selflink("Return", $qreq), "post=");
+        }
+        $qreq = TestQreq::get(["q" => "x"])->set_page("=profile");
+        xassert_str_starts_with($this->conf->selfurl($qreq, [], Conf::HOTURL_SITEREL), "profile");
+
+        // explicit requests for `post` still work
+        $qreq = TestQreq::get(["q" => "x"])->set_page("search");
+        xassert_str_contains($this->conf->selfurl($qreq, [], Conf::HOTURL_POST), "post=");
+
+        Qrequest::$main_request = $old_main;
+    }
+
     function test_hoturl_mail_template_placeholders() {
         // mail templates contain URLs like
         // `{{LINK(review, p={{PID}}&cap={{REVIEWACCEPTOR}})}}`, which may be
