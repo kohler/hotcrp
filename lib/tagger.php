@@ -82,6 +82,8 @@ class TagInfo {
     const TFM_PERM_NEG = 0x28;        // bits that restrict permissions relative to TF_PC
     const TFM_PERM_POS = 0x1D0;       // bits that grant permissions (not including OTHER_PRIVATE)
     const TFM_PERM_EDIT = 0x2F8;      // permission bits that grant edit rights
+    const TFM_AUDIENCE_EDIT = 0xA8;   // edit-granting bits that follow visibility:
+                                      // CHAIR_HIDDEN, HIDDEN, PC
     const TFM_EDIT_RESTRICT = 0xAE00; // bits that block editing unless the editor
                                       // holds the same bit as a capability
                                       // (OTHER_PRIVATE, TFM_READONLY, ALLOTMENT, AUTOMATIC)

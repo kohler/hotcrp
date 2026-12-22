@@ -259,7 +259,9 @@ class APISpec_Batch {
             $this->description_map[$xt->name][] = $xt;
             // Record the order in which named items first appear in the
             // documentation; used to order operations to match the docs.
-            if (!array_key_exists($xt->name, $this->doc_order)) {
+            // Security schemes have no place in that order.
+            if (!array_key_exists($xt->name, $this->doc_order)
+                && !str_starts_with($xt->name, "securityScheme ")) {
                 $this->doc_order[$xt->name] = count($this->doc_order);
             }
             return true;
@@ -299,14 +301,14 @@ class APISpec_Batch {
         }
         // Fold documentation sections into the leading (tag) heading. A
         // documentation section is a non-operation `#` heading that follows the
-        // file's first heading (the tag) but precedes any operation. It is
+        // file's first heading (the tag) but precedes any definition. It is
         // stored on the tag item as `sections` and rendered by the doc
         // generator as a standalone subsection of the tag, separately listed in
         // the menu and separately addressable — not as an operation of its own.
-        if (count($xs) > 1 && !self::is_operation_name($xs[0]->name)) {
+        if (count($xs) > 1 && !self::is_definition_name($xs[0]->name)) {
             $nsec = 0;
             while ($nsec + 1 < count($xs)
-                   && !self::is_operation_name($xs[$nsec + 1]->name)) {
+                   && !self::is_definition_name($xs[$nsec + 1]->name)) {
                 ++$nsec;
             }
             if ($nsec > 0) {
@@ -317,12 +319,13 @@ class APISpec_Batch {
         return $xs;
     }
 
-    /** True if a heading name denotes an API operation (e.g. `get /paper`)
-     * rather than a tag or a documentation section.
+    /** True if a heading name denotes an API operation (e.g. `get /paper`) or a
+     * security scheme (e.g. `securityScheme oauth2`) rather than a tag or a
+     * documentation section.
      * @param string $name
      * @return bool */
-    static private function is_operation_name($name) {
-        return (bool) preg_match('/\A(?:get|post|put|delete|patch|head|options)\s+\//i', $name);
+    static private function is_definition_name($name) {
+        return (bool) preg_match('/\A(?:(?:get|post|put|delete|patch|head|options)\s+\/|(?-i:securityScheme)\s)/i', $name);
     }
 
     /** Build the public `x-sections` list (name, summary, description) for a tag
@@ -1957,6 +1960,73 @@ class APISpec_Batch {
     }
 
 
+    // SECURITY SCHEMES
+
+    /** Merge `# securityScheme NAME` documentation into the specification's
+     * `components.securitySchemes`. The specification defines each scheme's
+     * mechanics; the Markdown supplies its description and, for OAuth schemes,
+     * the scopes offered by its flows. */
+    private function merge_security_schemes() {
+        $schemes = $this->j->components->securitySchemes ?? (object) [];
+        foreach (array_keys($this->description_map) as $name) {
+            if (!preg_match('/\AsecurityScheme\s+(\S+)\z/', $name, $m)
+                || !($dj = $this->find_description($name))) {
+                continue;
+            }
+            $xj = $schemes->{$m[1]} ?? null;
+            if (!$xj) {
+                // an `-i` specification need not define every base scheme
+                if (!isset($this->basej->components->securitySchemes->{$m[1]})) {
+                    fwrite(STDERR, "{$dj->landmark}: security scheme {$m[1]} not specified\n");
+                }
+                continue;
+            }
+            if (isset($dj->description)
+                && ($this->override_description || ($xj->description ?? "") === "")) {
+                $xj->description = $dj->description;
+            }
+            $scopes = self::parse_scope_definitions($dj->fields ?? "", $dj->landmark);
+            if (empty($scopes)) {
+                continue;
+            }
+            if (!isset($xj->flows)) {
+                fwrite(STDERR, "{$dj->landmark}: security scheme {$m[1]} does not support scopes\n");
+                continue;
+            }
+            foreach (get_object_vars($xj->flows) as $flow) {
+                if ($this->override_description
+                    || !isset($flow->scopes)
+                    || self::is_empty_object($flow->scopes)) {
+                    $flow->scopes = (object) $scopes;
+                }
+            }
+        }
+    }
+
+    /** Parse `* scope NAME: DESCRIPTION` lines, which define scopes under a
+     * `# securityScheme` heading. A description may continue on indented lines.
+     * Scope names can contain `:`, so the name ends at a colon plus whitespace.
+     * @param string $s
+     * @param string $landmark
+     * @return array<string,string> */
+    static private function parse_scope_definitions($s, $landmark) {
+        $scopes = [];
+        foreach (preg_split('/^(?=\*)/m', $s, -1, PREG_SPLIT_NO_EMPTY) as $item) {
+            $item = simplify_whitespace($item);
+            if (!preg_match('/\A\* scope (\S+): (.+)\z/s', $item, $m)) {
+                fwrite(STDERR, "{$landmark}: expected `* scope NAME: DESCRIPTION`, got `{$item}`\n");
+            } else if ($m[1] !== "none" && TokenScope::parse_basic($m[1]) === 0) {
+                fwrite(STDERR, "{$landmark}: unknown scope `{$m[1]}`\n");
+            } else if (isset($scopes[$m[1]])) {
+                fwrite(STDERR, "{$landmark}: scope `{$m[1]}` defined twice\n");
+            } else {
+                $scopes[$m[1]] = $m[2];
+            }
+        }
+        return $scopes;
+    }
+
+
     // RUNNING
 
     /** @return int */
@@ -1972,6 +2042,7 @@ class APISpec_Batch {
             $info->version = $info->version ?? "0.1";
         }
         $this->merge_description("info", $info);
+        $this->merge_security_schemes();
 
         // initialize paths
         $this->paths = $mj->paths = $mj->paths ?? (object) [];

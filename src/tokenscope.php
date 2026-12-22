@@ -22,6 +22,16 @@ final class TokenSubsetScope {
     }
 }
 
+/** Scopes for API tokens.
+ *
+ * Each family has hierarchical read, write, and admin levels. Write allows
+ * ordinary writes; admin additionally allows dangerous or unusual writes:
+ * those hard to undo (withdrawing or deleting a submission), those that give
+ * access to people not named on a submission (share links, review tokens,
+ * review requests), and those outside the normal process (changing other
+ * users’ work, read-only tags, acting after deadlines). Scopes only
+ * restrict: a token acts with its user’s full identity, including what the
+ * user sees as an administrator, and can do nothing its user couldn’t. */
 final class TokenScope {
     const S_SUB_READ = 0o1;
     const S_SUB_WRITE = 0o2;

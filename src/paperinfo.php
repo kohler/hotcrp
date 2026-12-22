@@ -289,6 +289,12 @@ final class PaperContactInfo {
     }
 
     /** @return bool */
+    function can_manage_preferences() {
+        return ($this->ciflags & self::CIF_IS_ADMIN) !== 0
+            && ($this->scope_bits & TS::S_PREF_ADMIN) !== 0;
+    }
+
+    /** @return bool */
     function can_manage_tags() {
         return ($this->ciflags & self::CIF_IS_ADMIN) !== 0
             && ($this->scope_bits & TS::S_TAG_ADMIN) !== 0;

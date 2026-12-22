@@ -74,7 +74,7 @@ class RequestReview_API {
         $ml = $mlx = [];
         $msgemail = $email;
         $can_manage = $user->can_manage_reviews($prow);
-        $msgadmin = $user->allow_manage_reviews($prow) || $user->privChair;
+        $msgadmin = $user->allow_admin($prow) || $user->privChair;
         if ($msgadmin && strcasecmp($msgemail, $pemail) !== 0) {
             $msgemail = $pemail;
             $mlx[] = MessageItem::inform_at("email", $conf->_("<0>{} is {}’s primary account", $pemail, $email));

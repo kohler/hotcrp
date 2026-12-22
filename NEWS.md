@@ -18,12 +18,26 @@ HotCRP NEWS
       use `PaperTable::ps_label_id()` for sidebar section labels. See
       `devel/manual/css.md`.
 
-    * API token scopes have a new `user` family (`user:read`, `user:write`,
-      `user:admin`) for users and accounts. `GET /user`, `GET /pc`,
-      `GET /account`, and `GET /mentioncompletion` require `user:read`;
-      `POST /clickthrough` requires `user:write`; and `POST /account` and the
+    * API token scope levels were adjusted (see below).
+
+* API token scopes
+
+    * Adds the `user` permission family (`user:read`, `user:write`,
+      `user:admin`) for users and accounts. `GET /user`, `GET /pc`, `GET
+      /account`, and `GET /mentioncompletion` require `user:read`; `POST
+      /clickthrough` requires `user:write`; and `POST /account` and the
       `disable_users` parameter require `user:admin`. Tokens scoped with
       `other:*` no longer reach these endpoints.
+    * The `write` level grants access to ordinary writes, and `admin` is
+      required for dangerous or unusual writes; writes were audited to sort them
+      into the correct category.
+    * Withdrawing a submission requires `submeta:admin`, even for authors.
+    * Setting other PC members’ preferences requires `preference:admin`.
+    * `POST /viewoptions` requires `settings:admin`.
+    * Editing a chair tag like `~~x` now requires `tag:write`, not
+      `tag:admin`. Editing a submission-class tag, a track tag, or a
+      read-only tag still requires `tag:admin`.
+    * Changing other users’ named searches and formulas requires `other:admin`.
 
 * Features
 

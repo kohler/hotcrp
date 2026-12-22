@@ -306,7 +306,7 @@ Save the site default view options for a report. Chair only. Supply the new view
 string in `display`; the response reports the resulting options exactly as
 [`viewoptions` GET](#get-viewoptions) does.
 
-* scope other:admin
+* scope settings:admin
 * param ?report =pl|pf: Which report to configure; `pl` (the default) or `pf`.
 
     * default pl

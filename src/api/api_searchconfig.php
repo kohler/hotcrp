@@ -284,9 +284,13 @@ class SearchConfig_API {
     /** @param object $v
      * @return bool */
     static function can_edit_search(Contact $user, $v) {
-        return $user->privChair
-            || !($v->owner ?? false)
-            || $v->owner === $user->contactId;
+        // chairs share chair-owned searches; changing a PC member’s search
+        // requires `other:admin`
+        return !($v->owner ?? false)
+            || $v->owner === $user->contactId
+            || ($user->privChair
+                && ($v->owner === "chair"
+                    || $user->scope_allows(TokenScope::S_OTH_ADMIN)));
     }
 
     /** @param string $name

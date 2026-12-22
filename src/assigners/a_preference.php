@@ -47,7 +47,7 @@ class Preference_AssignmentParser extends AssignmentParser {
         return true;
     }
     function expand_any_user(PaperInfo $prow, $req, AssignmentState $state) {
-        if ($state->user->can_manage_reviews($prow)) {
+        if ($state->user->can_manage_preferences($prow)) {
             return $state->pc_members();
         }
         return [$state->user];
@@ -60,7 +60,7 @@ class Preference_AssignmentParser extends AssignmentParser {
     static function cannot_edit_preference_message(Contact $viewer, PaperInfo $prow, Contact $user, $skip_poison = false) {
         if ($viewer->contactId === $user->contactId) {
             return $prow->conf->_("<0>You can’t enter a preference for {submission} #{}", $prow->paperId);
-        } else if (!$viewer->can_manage_reviews($prow)) {
+        } else if (!$viewer->can_manage_preferences($prow)) {
             return $prow->conf->_("<0>You can’t administer {submission} #{}", $prow->paperId);
         } else if ($user->contactId === 0 && $skip_poison) {
             return "";

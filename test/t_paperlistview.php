@@ -422,6 +422,25 @@ class PaperListView_Tester {
         xassert_eqq($this->conf->setting_data("pldisplay_default"), $old);
     }
 
+    /** Saving the site default view is a settings change. */
+    function test_default_view_requires_settings_admin_scope() {
+        $old = $this->conf->setting_data("pldisplay_default");
+        $qreq = TestQreq::post(["report" => "pl", "display" => "show:abstract"]);
+        $this->u_chair->set_scope("other:admin");
+        $resp = call_api_result("=viewoptions", $this->u_chair, $qreq);
+        xassert_eqq($resp->response_code(), 403);
+        xassert_str_contains($resp->header("WWW-Authenticate") ?? "", 'scope="settings:admin"');
+        xassert_eqq($this->conf->setting_data("pldisplay_default"), $old);
+
+        $this->u_chair->set_scope("settings:admin");
+        $resp = call_api_result("=viewoptions", $this->u_chair, $qreq);
+        xassert_eqq($resp->response_code(), 200);
+        xassert_str_contains($this->conf->setting_data("pldisplay_default") ?? "", "abstract");
+
+        $this->u_chair->set_scope();
+        $this->conf->save_refresh_setting("pldisplay_default", $old === null ? null : 1, $old);
+    }
+
     /** A render may reuse a prepared view, but later renders start fresh. */
     function test_prepared_view_reuse() {
         $pl = new PaperList("pl", new PaperSearch($this->u_chair, "1-5"), ["sort" => true]);

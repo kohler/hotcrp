@@ -176,10 +176,10 @@ accepted). Each entry is matched to an existing annotation by its `annoid`:
 * To **delete** an annotation, give its `annoid` and `"delete": true`.
 
 Only the fields you supply are changed; omitted fields are left as they were.
-Requires permission to administer the tag. Returns the updated annotations, as
-for [`taganno` GET](#get-taganno).
+Requires permission to change the tag. Returns the updated annotations, as for
+[`taganno` GET](#get-taganno).
 
-* scope tag:admin
+* scope tag:write
 * param tag tag: The tag whose annotations to change.
 * param +anno [tag_annotation]: The new annotation list.
 * param ?+search search_parameter_specification

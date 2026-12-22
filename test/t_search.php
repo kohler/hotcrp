@@ -1061,6 +1061,86 @@ class Search_Tester {
         $this->conf->load_settings();
     }
 
+    function test_named_config_of_others_requires_admin_scope() {
+        $before = $this->conf->setting_data("named_searches");
+        $chair = $this->conf->checked_user_by_email("chair@_.com");
+        $pc = $this->conf->checked_user_by_email("mgbaker@cs.stanford.edu");
+
+        // a PC member’s named search and formula, and chairs’ shared ones
+        xassert(call_api("=namedsearch", $pc, [
+            "named_search/1/id" => "new", "named_search/1/name" => "sscpc",
+            "named_search/1/search" => "#pcsearch"
+        ])->ok);
+        xassert(call_api("=namedsearch", $chair, [
+            "named_search/1/id" => "new", "named_search/1/name" => "sscchair",
+            "named_search/1/search" => "#chairsearch"
+        ])->ok);
+        xassert(call_api("=namedformula", $pc, [
+            "formula/1/id" => "new", "formula/1/name" => "fpcown",
+            "formula/1/expression" => "count(re)"
+        ])->ok);
+        xassert(call_api("=namedformula", $chair, [
+            "formula/1/id" => "new", "formula/1/name" => "fchairown",
+            "formula/1/expression" => "count(re)"
+        ])->ok);
+        $search = function ($name) {
+            foreach ($this->conf->named_searches() as $sj) {
+                if ($sj->name === $name)
+                    return $sj;
+            }
+            return null;
+        };
+        $formula = function ($name) {
+            foreach ($this->conf->named_formulas() as $f) {
+                if ($f->name === $name)
+                    return $f;
+            }
+            return null;
+        };
+        $fpc = $formula("fpcown");
+        $fchair = $formula("fchairown");
+        xassert($fpc && !$fpc->is_global());
+        xassert($fchair && $fchair->is_global());
+
+        // other:write lets a chair change chairs’ shared items, but not
+        // a PC member’s
+        $chair->set_scope("other:write");
+        xassert(!SearchConfig_API::can_edit_search($chair, $search("sscpc")));
+        xassert(SearchConfig_API::can_edit_search($chair, $search("sscchair")));
+        xassert(!$chair->can_edit_named_formula($fpc));
+        xassert($chair->can_edit_named_formula($fchair));
+        $j = call_api("=namedsearch", $chair, [
+            "named_search/1/id" => "sscpc", "named_search/1/name" => "sscpc",
+            "named_search/1/search" => "#chairchanged"
+        ]);
+        xassert(!$j->ok);
+        xassert_eqq($search("sscpc")->q, "#pcsearch");
+        $j = call_api("=namedformula", $chair, [
+            "formula/1/id" => (string) $fpc->formulaId, "formula/1/delete" => 1
+        ]);
+        xassert(!$j->ok);
+        xassert($formula("fpcown") !== null);
+
+        // other:admin allows it
+        $chair->set_scope("other:admin");
+        xassert(SearchConfig_API::can_edit_search($chair, $search("sscpc")));
+        xassert($chair->can_edit_named_formula($fpc));
+        $chair->set_scope();
+
+        // clean up
+        xassert(call_api("=namedformula", $chair, [
+            "formula/1/id" => (string) $fpc->formulaId, "formula/1/delete" => 1,
+            "formula/2/id" => (string) $fchair->formulaId, "formula/2/delete" => 1
+        ])->ok);
+        xassert($formula("fpcown") === null);
+        if ($before === null) {
+            $this->conf->save_setting("named_searches", null);
+        } else {
+            $this->conf->save_setting("named_searches", 1, $before);
+        }
+        $this->conf->load_settings();
+    }
+
     function test_try_pop_suffix() {
         $mk = function ($s) {
             return SearchWord::make_kwarg($s, 0, 0, strlen($s), null);

@@ -153,18 +153,20 @@ class Scope_Tester {
         xassert($this->u_chair->can_edit_tag_somewhere("~~ct"));
         xassert($this->u_chair->can_edit_tag_anno("scro"));
 
-        // tag:write allows normal editing, not admin-derived powers
+        // tag:write edits visible tags, not read-only or others’ tags
         $this->u_chair->set_scope("tag:write");
         xassert($this->u_chair->can_edit_some_tag($this->p1));
         xassert($this->u_chair->can_edit_most_tags($this->p1));
         xassert($this->u_chair->can_edit_tag($this->p1, "fart", null, 1));
         xassert($this->u_chair->can_edit_tag($this->p1, "~p", null, 1));
         xassert(!$this->u_chair->can_edit_tag($this->p1, "scro", null, 1));
-        xassert(!$this->u_chair->can_edit_tag($this->p1, "~~ct", null, 1));
+        xassert($this->u_chair->can_edit_tag($this->p1, "~~ct", null, 1));
         xassert(!$this->u_chair->can_edit_tag($this->p1, $floyd_p, null, 1));
         xassert($this->u_chair->can_edit_tag_somewhere("fart"));
         xassert(!$this->u_chair->can_edit_tag_somewhere("scro"));
-        xassert(!$this->u_chair->can_edit_tag_somewhere("~~ct"));
+        xassert($this->u_chair->can_edit_tag_somewhere("~~ct"));
+        $why = $this->u_chair->perm_edit_tag($this->p1, $floyd_p, null, 1);
+        xassert_eqq($why["scope"] ?? null, TokenScope::S_TAG_ADMIN);
         $why = $this->u_chair->perm_edit_tag($this->p1, "scro", null, 1);
         xassert_eqq($why["scope"], TokenScope::S_TAG_ADMIN);
 
@@ -176,16 +178,25 @@ class Scope_Tester {
         xassert($this->u_chair->can_edit_tag_somewhere("scro"));
         xassert($this->u_chair->can_edit_tag_anno("scro"));
 
-        // normal PC editing requires only tag:write
+        // normal PC editing, including annotations, requires only tag:write
         $this->u_floyd->set_scope("tag:write");
         xassert($this->u_floyd->can_edit_tag($this->p2, "fart", null, 1));
         xassert($this->u_floyd->can_edit_tag($this->p2, "~p", null, 1));
         xassert(!$this->u_floyd->can_edit_tag($this->p2, "scro", null, 1));
-        xassert(!$this->u_floyd->can_edit_tag_anno("~p"));
-        xassert(!$this->u_floyd->can_edit_tag_anno("fart"));
+        xassert($this->u_floyd->can_edit_tag_anno("~p"));
+        xassert($this->u_floyd->can_edit_tag_anno("fart"));
         xassert(!$this->u_floyd->can_edit_tag_anno("scro"));
+        $this->u_chair->set_scope("tag:write");
+        xassert($this->u_chair->can_edit_tag_anno("fart"));
+        xassert(!$this->u_chair->can_edit_tag_anno("scro"));
+        // annotations are not per-submission, so a selector-limited scope
+        // cannot change them
+        $this->u_chair->set_scope("tag:write#1");
+        xassert($this->u_chair->can_edit_tag($this->p1, "fart", null, 1));
+        xassert(!$this->u_chair->can_edit_tag_anno("fart"));
+        $this->u_chair->set_scope();
 
-        // anno editing requires tag:admin
+        // tag:admin grants a PC member nothing more
         $this->u_floyd->set_scope("tag:admin");
         xassert($this->u_floyd->can_edit_tag($this->p2, "fart", null, 1));
         xassert($this->u_floyd->can_edit_tag($this->p2, "~p", null, 1));
@@ -197,6 +208,140 @@ class Scope_Tester {
         $this->u_chair->set_scope();
         $this->u_floyd->set_scope();
         $this->conf->save_refresh_setting("tag_chair", $old_readonly === null ? null : 1, $old_readonly);
+    }
+
+    function test_tag_write_edits_visible_tags() {
+        $old_hidden = $this->conf->setting_data("tag_hidden");
+        $this->conf->save_refresh_setting("tag_hidden", 1, "schid");
+
+        // administrators can see hidden tags, so tag:write can edit them
+        $this->u_chair->set_scope("tag:write");
+        xassert($this->u_chair->can_edit_tag($this->p1, "schid", null, 1));
+        xassert($this->u_chair->can_edit_tag_somewhere("schid"));
+        $this->u_floyd->set_scope("tag:write");
+        xassert(!$this->u_floyd->can_edit_tag($this->p2, "schid", null, 1));
+        xassert(!$this->u_floyd->can_edit_tag_somewhere("schid"));
+
+        // as can PC members to whom a track shows them
+        $this->conf->save_refresh_setting("tracks", 1, ["_" => ["hiddentag" => "-none"]]);
+        $p2 = $this->conf->checked_paper_by_id(2);
+        xassert($this->u_floyd->can_edit_tag($p2, "schid", null, 1));
+        xassert($this->u_floyd->can_edit_tag_somewhere("schid"));
+        $this->conf->save_refresh_setting("tracks", null);
+        $this->conf->save_refresh_setting("tag_hidden", $old_hidden === null ? null : 1, $old_hidden);
+
+        // a conflict override changes what the chair can see, so applies
+        // under tag:write
+        $this->conf->qe("insert into PaperConflict (paperId, contactId, conflictType) values (1, ?, ?)",
+            $this->u_chair->contactId, Conflict::GENERAL);
+        $p1 = $this->conf->checked_paper_by_id(1);
+        $this->u_chair->set_scope("tag:write");
+        xassert(!$this->u_chair->can_edit_tag($p1, "fart", null, 1));
+        $this->u_chair->set_scope();
+        $overrides = $this->u_chair->add_overrides(Contact::OVERRIDE_CONFLICT);
+        $this->u_chair->set_scope("tag:write");
+        xassert($this->u_chair->can_edit_tag($p1, "fart", null, 1));
+        $this->u_chair->set_scope();
+        $this->u_chair->set_overrides($overrides);
+
+        // without the override, a conflicted chair can see site-wide tags,
+        // but changing them is administrative
+        $old_sitewide = $this->conf->setting_data("tag_sitewide");
+        $this->conf->save_refresh_setting("tag_sitewide", 1, "scsw");
+        $p1 = $this->conf->checked_paper_by_id(1);
+        xassert($this->u_chair->can_view_tag($p1, "scsw"));
+        xassert($this->u_chair->can_edit_tag($p1, "scsw", null, 1));
+        $this->u_chair->set_scope("tag:write");
+        xassert(!$this->u_chair->can_edit_tag($p1, "scsw", null, 1));
+        $this->u_chair->set_scope("tag:admin");
+        xassert($this->u_chair->can_edit_tag($p1, "scsw", null, 1));
+        $this->u_chair->set_scope();
+        $this->conf->save_refresh_setting("tag_sitewide", $old_sitewide === null ? null : 1, $old_sitewide);
+        $this->conf->qe("delete from PaperConflict where paperId=1 and contactId=?", $this->u_chair->contactId);
+
+        // editing tags on a submission the PC cannot see requires tag:admin
+        $saved = $this->conf->fetch_ivalue("select timeSubmitted from Paper where paperId=1");
+        $this->conf->qe("update Paper set timeSubmitted=0 where paperId=1");
+        $p1 = $this->conf->checked_paper_by_id(1);
+        xassert($this->u_chair->can_edit_tag($p1, "fart", null, 1));
+        $this->u_chair->set_scope("tag:write");
+        xassert(!$this->u_chair->can_edit_tag($p1, "fart", null, 1));
+        $this->u_chair->set_scope("tag:admin");
+        xassert($this->u_chair->can_edit_tag($p1, "fart", null, 1));
+        $this->conf->qe("update Paper set timeSubmitted=? where paperId=1", $saved);
+
+        $this->u_chair->set_scope();
+        $this->u_floyd->set_scope();
+    }
+
+    function test_refusal_reason_visibility_follows_identity() {
+        $p1 = $this->conf->checked_paper_by_id(1);
+        $old_manager = $p1->managerContactId;
+        $this->conf->qe("update Paper set managerContactId=? where paperId=1", $this->u_floyd->contactId);
+        $p1 = $this->conf->checked_paper_by_id(1);
+        $u_marina = $this->conf->checked_user_by_email("marina@poema.ru");
+        $ref = new ReviewRefusalInfo($this->conf);
+        $ref->paperId = 1;
+        $ref->contactId = $u_marina->contactId;
+        $ref->requestedBy = $this->u_chair->contactId;
+        $ref->reason = "Too busy";
+
+        // a submission administrator sees refusal reasons with review:read
+        xassert_eqq($ref->viewable_reason($this->u_floyd, $p1), "Too busy");
+        $this->u_floyd->set_scope("review:read");
+        xassert_eqq($ref->viewable_reason($this->u_floyd, $p1), "Too busy");
+        $this->u_floyd->set_scope();
+        $u_mgbaker = $this->conf->checked_user_by_email("mgbaker@cs.stanford.edu");
+        xassert_eqq($ref->viewable_reason($u_mgbaker, $p1), null);
+
+        $this->conf->qe("update Paper set managerContactId=? where paperId=1", $old_manager);
+    }
+
+    function test_preference_assignment_obeys_preference_scope() {
+        $csv = "paper,action,user,preference\n1,pref,any,17\n";
+        $emails = function ($scope) use ($csv) {
+            $this->u_chair->set_scope($scope);
+            $aset = (new AssignmentSet($this->u_chair))->set_override_conflicts(true);
+            $aset->parse($csv);
+            $emails = [];
+            foreach ($aset->make_acsv()->rows() as $row) {
+                $emails[] = $row["email"];
+            }
+            $this->u_chair->set_scope();
+            return $emails;
+        };
+
+        // `any` expands to the whole PC with preference:admin...
+        $es = $emails("preference:admin");
+        xassert_in_eqq("floyd@ee.lbl.gov", $es);
+        xassert_in_eqq("chair@_.com", $es);
+        // ...but only to the caller with preference:write
+        xassert_eqq($emails("preference:write"), ["chair@_.com"]);
+    }
+
+    function test_track_tag_change_requires_tag_admin_scope() {
+        $old_tracks = $this->conf->setting_data("tracks");
+        $this->conf->save_refresh_setting("tracks", 1, '{"scopetrack":{"view":"+scopetrack"},"~~scopechairtrack":{"view":"+scopetrack"}}');
+
+        $this->u_chair->set_scope("tag:write");
+        xassert($this->u_chair->can_edit_tag($this->p1, "fart", null, 1));
+        xassert(!$this->u_chair->can_edit_tag($this->p1, "scopetrack", null, 1));
+        xassert(!$this->u_chair->can_edit_tag($this->p1, "scopetrack", 1, null));
+        xassert(!$this->u_chair->can_edit_tag_somewhere("scopetrack"));
+        xassert_assign_fail($this->u_chair, "paper,action,tag\n1,tag,scopetrack\n");
+        // chair-only tags are editable with tag:write, but not if they name tracks
+        xassert($this->u_chair->can_edit_tag($this->p1, "~~scopect", null, 1));
+        xassert(!$this->u_chair->can_edit_tag($this->p1, "~~scopechairtrack", null, 1));
+        xassert(!$this->u_chair->can_edit_tag_somewhere("~~scopechairtrack"));
+        xassert_assign_fail($this->u_chair, "paper,action,tag\n1,tag,~~scopechairtrack\n");
+
+        $this->u_chair->set_scope("tag:admin");
+        xassert($this->u_chair->can_edit_tag($this->p1, "scopetrack", null, 1));
+        xassert($this->u_chair->can_edit_tag_somewhere("scopetrack"));
+        xassert($this->u_chair->can_edit_tag($this->p1, "~~scopechairtrack", null, 1));
+
+        $this->u_chair->set_scope();
+        $this->conf->save_refresh_setting("tracks", $old_tracks === null ? null : 1, $old_tracks);
     }
 
     function test_document_scopes() {
@@ -776,6 +921,51 @@ class Scope_Tester {
         xassert($p2->timeWithdrawn <= 0);
         xassert($p2->timeSubmitted > 0);
         xassert_eqq($p2->withdrawReason, $reason0);
+        xassert_eqq($p2->all_tags_text(), $tags0);
+        MailChecker::clear();
+    }
+
+    function test_withdraw_requires_admin_scope() {
+        MailChecker::clear();
+        $u_micke = $this->conf->checked_user_by_email("micke@cdt.luth.se");
+        $p2 = $this->conf->checked_paper_by_id(2);
+        xassert($p2->has_author($u_micke));
+        xassert($p2->timeWithdrawn <= 0);
+        xassert($p2->timeSubmitted > 0);
+        xassert($u_micke->can_withdraw_paper($p2));
+        $reason0 = $p2->withdrawReason;
+        $tags0 = $p2->all_tags_text();
+
+        // a write token cannot withdraw
+        $u_micke->set_scope("submission:write");
+        xassert(!$u_micke->can_withdraw_paper($p2));
+        xassert_eqq($u_micke->perm_withdraw_paper($p2)["scope"] ?? null, TokenScope::S_SUB_ADMIN);
+        $jr = call_api("=assign", $u_micke, self::assign_qreq("action,paper\nwithdraw,2\n"));
+        xassert_eqq($jr->ok, false);
+        xassert_str_contains(self::message_text($jr), "submeta:admin");
+        $jr = call_api("=paper", $u_micke, TestQreq::post_json(["pid" => 2, "status" => ["withdrawn" => true]], ["p" => 2]));
+        xassert_str_contains(self::message_text($jr), "submeta:admin");
+        xassert($this->conf->checked_paper_by_id(2)->timeWithdrawn <= 0);
+
+        // an admin token can withdraw
+        $u_micke->set_scope("submeta:admin");
+        xassert($u_micke->can_withdraw_paper($p2));
+        $jr = call_api("=assign", $u_micke, self::assign_qreq("action,paper,withdraw_reason\nwithdraw,2,Admin-scoped\n"));
+        xassert_eqq($jr->ok, true);
+        $p2 = $this->conf->checked_paper_by_id(2);
+        xassert($p2->timeWithdrawn > 0);
+
+        // ...and a write token can then edit the reason
+        $u_micke->set_scope("submission:write");
+        xassert($u_micke->can_withdraw_paper($p2));
+        $u_micke->set_scope();
+
+        // restore #2
+        xassert_assign($this->u_chair, "action,paper\nrevive,2\n");
+        $this->conf->qe("update Paper set withdrawReason=? where paperId=2", $reason0);
+        $p2 = $this->conf->checked_paper_by_id(2);
+        xassert($p2->timeWithdrawn <= 0);
+        xassert($p2->timeSubmitted > 0);
         xassert_eqq($p2->all_tags_text(), $tags0);
         MailChecker::clear();
     }

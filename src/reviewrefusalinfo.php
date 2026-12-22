@@ -111,7 +111,7 @@ class ReviewRefusalInfo {
             return null;
         }
         if ($viewer->privChair
-            || $viewer->allow_manage_reviews($prow)
+            || $viewer->allow_admin($prow)
             || ($this->requestedBy > 0
                 && ($this->requestedBy === $viewer->contactId
                     || $this->requestedBy === $viewer->reviewer_capability($prow)))

@@ -213,6 +213,32 @@ class SubmissionRound_Tester {
         xassert($p_main->submission_round()->unnamed);
     }
 
+    function test_sclass_change_requires_tag_admin_scope() {
+        $p_main = $this->conf->checked_paper_by_id($this->pid_main);
+        xassert($p_main->submission_round()->unnamed);
+
+        // a chair’s tag:write token cannot change the submission class
+        $this->u_chair->set_scope("submeta:admin tag:write");
+        xassert(!$this->u_chair->can_edit_tag($p_main, "R2", null, 0));
+        xassert(!$this->u_chair->can_edit_tag_somewhere("R2"));
+        xassert_assign_fail($this->u_chair, "paper,action,tag\n{$this->pid_main},tag,R2\n");
+        $ps = new PaperStatus($this->u_chair);
+        $ps->save_paper_json((object) ["pid" => $this->pid_main, "submission_class" => "R2"]);
+        xassert($this->sround($this->pid_main)->unnamed);
+
+        // tag:admin can
+        $this->u_chair->set_scope("submeta:admin tag:admin");
+        xassert($this->u_chair->can_edit_tag($p_main, "R2", null, 0));
+        $ps = new PaperStatus($this->u_chair);
+        xassert($ps->save_paper_json((object) ["pid" => $this->pid_main, "submission_class" => "R2"]));
+        xassert_paper_status($ps);
+        xassert_eqq($this->sround($this->pid_main)->tag, "R2");
+        $ps = new PaperStatus($this->u_chair);
+        xassert($ps->save_paper_json((object) ["pid" => $this->pid_main, "submission_class" => ""]));
+        xassert($this->sround($this->pid_main)->unnamed);
+        $this->u_chair->set_scope();
+    }
+
     /** @param int $pid
      * @return SubmissionRound */
     private function sround($pid) {

@@ -4214,6 +4214,14 @@ final class Contact extends ContactPermissions implements JsonSerializable {
 
     /** @return bool
      *
+     * Is this user allowed to administer `$prow`’s review preferences?
+     * Checks `preference:admin` scope; obeys conflicts. */
+    function can_manage_preferences(PaperInfo $prow) {
+        return $this->rights($prow)->can_manage_preferences();
+    }
+
+    /** @return bool
+     *
      * Is this user allowed to administer `$prow`’s tags? Checks
      * `tag:admin` scope; obeys conflicts. */
     function can_manage_tags(PaperInfo $prow) {
@@ -4605,7 +4613,9 @@ final class Contact extends ContactPermissions implements JsonSerializable {
         return $whyNot;
     }
 
-    /** @return bool */
+    /** @return bool
+     *
+     * Withdrawing is hard to undo, so authors need `submeta:admin` scope. */
     function can_withdraw_paper(PaperInfo $prow, $display_only = false) {
         $rights = $this->rights($prow);
         if ($rights->can_manage()
@@ -4614,6 +4624,7 @@ final class Contact extends ContactPermissions implements JsonSerializable {
         }
         $sub_withdraw = $this->conf->setting("sub_withdraw") ?? 0;
         return $rights->allow_author_edit()
+            && $rights->scope_allows(TS::S_SUB_ADMIN)
             && ($sub_withdraw !== -1
                 || $prow->timeSubmitted == 0)
             && ($sub_withdraw !== 0
@@ -4631,7 +4642,10 @@ final class Contact extends ContactPermissions implements JsonSerializable {
         $rights = $this->rights($prow);
         $whyNot = $this->perm_edit_paper_failure($prow, $rights, "");
         if ($rights->allow_author_edit()
-            && !$rights->can_manage()) {
+            && !$rights->scope_allows(TS::S_SUB_ADMIN)) {
+            $whyNot["scope"] = TS::S_SUB_ADMIN;
+        } else if ($rights->allow_author_edit()
+                   && !$rights->can_manage()) {
             $whyNot["permission"] = "paper:withdraw";
             $sub_withdraw = $this->conf->setting("sub_withdraw") ?? 0;
             if ($sub_withdraw === 0 && $prow->has_author_seen_any_review()) {
@@ -5745,8 +5759,7 @@ final class Contact extends ContactPermissions implements JsonSerializable {
                 return true;
             }
         }
-        return $rights->is_admin()
-            && $rights->scope_allows(TS::S_PREF_ADMIN);
+        return $rights->can_manage_preferences();
     }
 
     /** @return bool */
@@ -6460,9 +6473,14 @@ final class Contact extends ContactPermissions implements JsonSerializable {
 
     /** @return bool */
     function can_edit_named_formula(?NamedFormula $formula = null) {
+        if (!$formula || $formula->createdBy === $this->contactXid) {
+            return $this->isPC || $this->privChair;
+        }
+        // chairs share global formulas; changing a PC member’s formula
+        // requires `other:admin`
         return $this->privChair
-            || ($this->isPC
-                && (!$formula || $formula->createdBy === $this->contactXid));
+            && ($formula->is_global()
+                || $this->scope_allows(TS::S_OTH_ADMIN));
     }
 
     // A review field is visible only if its view_score > view_score_bound.
@@ -6637,7 +6655,13 @@ final class Contact extends ContactPermissions implements JsonSerializable {
                 || $this->conf->tags()->has(TagInfo::TF_PUBLIC_PERUSER));
     }
 
-    /** @param ?PaperInfo $prow
+    /** Return the tag edit permission bits for this user.
+     *
+     * With `tag:write`, a user can edit the tags they can see, including
+     * hidden and chair-only tags. Editing read-only tags, other users’
+     * private tags, tags on submissions the PC cannot yet see, or site-wide
+     * tags on conflicted submissions requires `tag:admin`.
+     * @param ?PaperInfo $prow
      * @return int */
     function tag_edit_flags(?PaperInfo $prow) {
         if (!$this->isPC) {
@@ -6651,7 +6675,7 @@ final class Contact extends ContactPermissions implements JsonSerializable {
             }
             $fl = $this->tag_perm_flags(null) & TagInfo::TFM_PERM_EDIT;
             if (!$this->scope_allows_some(TS::S_TAG_ADMIN)) {
-                return $fl & (TagInfo::TF_PC | TagInfo::TF_HIDDEN);
+                $fl &= TagInfo::TFM_AUDIENCE_EDIT;
             } else if ($this->privChair) {
                 $fl |= TagInfo::TFM_READONLY;
             } else if ($this->is_manager()) {
@@ -6665,8 +6689,7 @@ final class Contact extends ContactPermissions implements JsonSerializable {
         }
         $fl = $this->tag_perm_flags($prow) & TagInfo::TFM_PERM_EDIT;
         if (!$rights->scope_allows(TS::S_TAG_ADMIN)) {
-            // capabilities derived from adminship require S_TAG_ADMIN
-            $fl &= TagInfo::TF_PC | TagInfo::TF_HIDDEN;
+            $fl &= TagInfo::TFM_AUDIENCE_EDIT;
         } else if ($this->privChair) {
             $fl |= TagInfo::TFM_READONLY;
             if (!$rights->is_admin()) {
@@ -6793,8 +6816,14 @@ final class Contact extends ContactPermissions implements JsonSerializable {
     }
 
     /** @param string $tag
-     * @return bool */
+     * @return bool
+     *
+     * Annotations apply to every submission, so editing them requires
+     * `tag:write` scope that is not limited to some submissions. */
     function can_edit_tag_anno($tag) {
+        if (!$this->scope_allows(TS::S_TAG_WRITE)) {
+            return false;
+        }
         $ufl = $this->tag_edit_flags(null);
         if (!$this->privChair) {
             $ufl &= ~TagInfo::TF_OTHER_PRIVATE;
@@ -6802,8 +6831,7 @@ final class Contact extends ContactPermissions implements JsonSerializable {
         $tfl = $this->conf->tags()->edit_flags($tag, $this->contactId, 0);
         // automatic values do not prevent editing annotations
         return ($tfl & $ufl & TagInfo::TFM_PERM_EDIT) !== 0
-            && ($tfl & ~$ufl & TagInfo::TFM_EDIT_RESTRICT & ~TagInfo::TF_AUTOMATIC) === 0
-            && $this->scope_allows(TS::S_TAG_ADMIN);
+            && ($tfl & ~$ufl & TagInfo::TFM_EDIT_RESTRICT & ~TagInfo::TF_AUTOMATIC) === 0;
     }
 
 
