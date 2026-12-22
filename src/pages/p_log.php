@@ -89,16 +89,11 @@ class Log_Page {
 
     private function add_action_clause(LogEntryGenerator $leg) {
         $w = [];
-        $str = $this->qreq->q;
-        while (($str = ltrim($str)) !== "") {
-            if ($str[0] === '"') {
-                preg_match('/\A"([^"]*)"?/', $str, $m);
-            } else {
-                preg_match('/\A([^"\s]+)/', $str, $m);
-            }
-            $str = (string) substr($str, strlen($m[0]));
-            if ($m[1] !== "") {
-                $w[] = $m[1];
+        preg_match_all('/"([^"]*+)"?+|[^"\s]++/', $this->qreq->q, $ms, PREG_SET_ORDER);
+        foreach ($ms as $m) {
+            $word = $m[1] ?? $m[0];
+            if ($word !== "") {
+                $w[] = $word;
             }
         }
         $leg->set_action_matchers($w);

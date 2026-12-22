@@ -317,6 +317,51 @@ class LogEntry_Tester {
         $conf->qe("delete from ActionLog where logId>?", $maxlog);
     }
 
+    /** @param string $q
+     * @return string */
+    private function log_page_html($q) {
+        $qreq = TestQreq::user_get($this->u_chair, ["q" => $q])->set_page("log");
+        $old_main = Qrequest::$main_request;
+        Qrequest::set_main_request($qreq);
+        $old_test_mode = Navigation::$test_mode;
+        Navigation::$test_mode = 2; // route page feedback into the output buffer
+        ob_start();
+        try {
+            Log_Page::go($this->u_chair, $qreq);
+        } catch (PageCompletion $unused) {
+        } finally {
+            $html = ob_get_clean();
+            Navigation::$test_mode = $old_test_mode;
+            Qrequest::$main_request = $old_main;
+        }
+        return $html;
+    }
+
+    function test_page_action_words() {
+        $conf = $this->conf;
+        $maxlog = $conf->fetch_ivalue("select max(logId) from ActionLog") ?? 0;
+        $conf->log_for($this->u_chair, $this->u_chair, "Wordone here");
+        $conf->log_for($this->u_chair, $this->u_chair, "Wordtwo over there");
+        $conf->log_for($this->u_chair, $this->u_chair, "Wordthree there over");
+        // words are separated by any whitespace, including form feeds;
+        // quoted phrases match literally
+        foreach ([
+            "wordone wordtwo" => [true, true, false],
+            "wordone\fwordtwo" => [true, true, false],
+            "\fwordone\x0B\f\"over there\"\f" => [true, true, false],
+            "wordone\"there over" => [true, false, true],
+            "\"\" \f \"" => [false, false, false]
+        ] as $q => $expected) {
+            $html = $this->log_page_html($q);
+            xassert_eqq([
+                strpos($html, "Wordone here") !== false,
+                strpos($html, "Wordtwo over there") !== false,
+                strpos($html, "Wordthree there over") !== false
+            ], $expected, $q);
+        }
+        $conf->qe("delete from ActionLog where logId>?", $maxlog);
+    }
+
     function test_action_matchers_wildcards() {
         $actions = Dbl::fetch_first_columns($this->conf->dblink, "select action from ActionLog");
         foreach (["Entry 99*", "E*y 99*", "*99", "*1*2*3*", "Entry*0", "entry 5", "y**9"] as $pat) {
