@@ -759,6 +759,12 @@ class Conf {
             } else {
                 $this->opt["loginType"] = null;
             }
+        } else if (!$this->opt["loginType"]) {
+            $this->opt["loginType"] = null;
+        } else if (!in_array($this->opt["loginType"], ["oauth", "ldap", "htauth", "none"], true)) {
+            // an unsupported login type disables direct sign-in
+            error_log("{$this->dbname}: unsupported \$Opt[\"loginType\"], direct sign-in disabled");
+            $this->opt["loginType"] = "none";
         }
         if (($this->_slice & Contact::SLICEBIT_PREFERREDEMAIL) !== 0
             && $this->require_preferred_email()) {

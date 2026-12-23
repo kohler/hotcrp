@@ -129,7 +129,7 @@ class LoginHelper {
         if ($info["ok"]) {
             /** @phan-suppress-next-line PhanTypePossiblyInvalidDimOffset */
             $user = $info["user"];
-            if ($lt) {
+            if ($conf->external_login()) {
                 $info = self::check_external_login($user);
             } else {
                 $info = $user->check_password_info(trim((string) $qreq->get_b("password")));

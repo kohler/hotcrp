@@ -840,6 +840,36 @@ class Login_Tester {
         $this->conf->invalidate_caches("users");
     }
 
+    /** An unsupported `loginType` disables direct sign-in rather than
+     * accepting any password. */
+    function test_unknown_login_type_disables_direct_signin() {
+        $old_login_type = $this->conf->opt("loginType");
+        $old_ldap_login = $this->conf->opt("ldapLogin");
+        $this->conf->set_opt("ldapLogin", "ldap://localhost/");
+        try {
+            foreach (["OAuth", "LDAP", true] as $lt) {
+                $this->conf->set_opt("loginType", $lt);
+                $this->conf->refresh_settings();
+                xassert_eqq($this->conf->login_type(), "none");
+                xassert(!$this->conf->allow_local_signin());
+                $qreq = TestQreq::post(["email" => "chair@_.com", "password" => "not-the-password"])
+                    ->set_user(Contact::make($this->conf))->set_page("signin");
+                xassert_eqq(LoginHelper::login_info($this->conf, $qreq)["ok"], false);
+            }
+            // explicit false values select password sign-in
+            foreach ([false, "", 0] as $lt) {
+                $this->conf->set_opt("loginType", $lt);
+                $this->conf->refresh_settings();
+                xassert_eqq($this->conf->login_type(), null);
+                xassert($this->conf->allow_local_signin());
+            }
+        } finally {
+            $this->conf->set_opt("ldapLogin", $old_ldap_login);
+            $this->conf->set_opt("loginType", $old_login_type);
+            $this->conf->refresh_settings();
+        }
+    }
+
     /** Under HTTP authentication, the web server authenticated the username
      * as given, so sign-in looks up exactly that username: it is not
      * trimmed into another account's. No sign-in URL-decodes usernames. */
