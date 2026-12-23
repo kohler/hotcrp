@@ -4574,6 +4574,68 @@ class Unit_Tester {
         xassert_eqq(count($hs), 1);
     }
 
+    /** `emojiregex` in `scripts/script.js` runs in the browser on every
+     * displayed comment. It must not backtrack catastrophically. This test
+     * requires Node. */
+    function test_emoji_only_regex() {
+        exec("command -v node 2>/dev/null", $node);
+        if (empty($node)) {
+            return;
+        }
+        $grin = "\u{1F600}";
+        $ri = "\u{1F1FA}";
+        $flag = "\u{1F1FA}\u{1F1F8}";
+        $thumb = "\u{1F44D}\u{1F3FB}";
+        $tests = [
+            ["", true],
+            ["  ", true],
+            [$grin, true],
+            [" {$grin}", true],
+            ["{$grin}{$flag}{$thumb}", true],
+            ["1\u{FE0F}\u{20E3}#\u{FE0F}\u{20E3}", true],
+            ["\u{2764}\u{FE0F}", true],
+            ["\u{2764}", false],
+            ["\u{1F468}\u{200D}\u{1F469}\u{200D}\u{1F467}", true],
+            ["\u{1F44D}\u{1F3FB}\u{200D}\u{1F469}", true],
+            ["\u{1F3F4}\u{E0067}\u{E0062}\u{E0065}\u{E006E}\u{E0067}\u{E007F}", true],
+            [str_repeat($grin, 10), true],
+            ["{$grin} {$flag}\t{$thumb} ", true],
+            ["{$grin} {$grin} {$grin} {$grin}", false],
+            [" {$grin} {$grin} {$grin}", false],
+            ["{$grin}\n{$grin}", false],
+            ["ok {$grin}", false],
+            ["{$grin} ok", false],
+            ["1", false],
+            ["\u{200D}", false],
+            // inputs that once backtracked catastrophically
+            [str_repeat($ri, 41), true],
+            [str_repeat($ri, 40) . "x", false],
+            [str_repeat($flag, 20) . " great paper", false],
+            [str_repeat($thumb, 40) . "x", false],
+            [str_repeat($grin, 2000) . "x", false],
+            [str_repeat("{$grin} ", 2000) . "x", false]
+        ];
+        $js = <<<'EOF'
+const fs = require("fs"), vm = require("vm"),
+    m = /^\s*emojiregex = (\/.*\/),$/m.exec(fs.readFileSync(process.argv[1], "utf8")),
+    re = vm.runInNewContext(m[1]);
+console.log(JSON.stringify(JSON.parse(process.argv[2]).map(s => {
+    try {
+        return vm.runInNewContext("re.test(s)", {re, s}, {timeout: 1000});
+    } catch (err) {
+        return err.message;
+    }
+})));
+EOF;
+        exec(escapeshellarg($node[0]) . " -e " . escapeshellarg($js) . " -- "
+             . escapeshellarg(SiteLoader::resolve("scripts/script.js")) . " "
+             . escapeshellarg(json_encode(array_column($tests, 0))), $out);
+        $result = json_decode(join("", $out));
+        foreach ($tests as $i => $t) {
+            xassert_eqq($result[$i] ?? null, $t[1], "emojiregex test {$i}");
+        }
+    }
+
     function finalize() {
         $this->conf->set_opt("timezone", "America/New_York");
         date_default_timezone_set("America/New_York");

@@ -1,6 +1,6 @@
 <?php
 // updateemojicodes.php -- HotCRP maintenance script
-// Copyright (c) 2006-2022 Eddie Kohler; see LICENSE.
+// Copyright (c) 2006-2026 Eddie Kohler; see LICENSE.
 
 if (realpath($_SERVER["PHP_SELF"]) === __FILE__) {
     require_once(dirname(__DIR__) . "/src/init.php");
@@ -12,6 +12,8 @@ class UpdateEmojiCodes_Batch {
     public $mode = "parse";
     /** @var list<string> */
     public $args;
+    /** @var ?string */
+    public $emoji_data;
     /** @var array<int,int> */
     public $emojiprop;
 
@@ -34,6 +36,11 @@ class UpdateEmojiCodes_Batch {
                 throw new ErrorException("Expected arguments `EMOJIDATA.TXT NAMESLIST.TXT`");
             }
             $this->args = $arg["_"];
+        } else if ($this->mode === "parse") {
+            if (!isset($arg["emoji-data"])) {
+                throw new ErrorException("Expected `--emoji-data EMOJIDATA.TXT`");
+            }
+            $this->emoji_data = $arg["emoji-data"];
         }
     }
 
@@ -58,7 +65,9 @@ class UpdateEmojiCodes_Batch {
 
     /** @return int */
     function parse_emoji_codes() {
-        $x = [];
+        $this->parse_emoji_data($this->emoji_data);
+
+        // read GitHub emoji list
         if (posix_isatty(STDIN)) {
             $context = stream_context_create([
                 "http" => [
@@ -74,45 +83,94 @@ class UpdateEmojiCodes_Batch {
         } else {
             $file = STDIN;
         }
-        foreach (json_decode(stream_get_contents($file)) as $i => $j) {
+        $ghj = json_decode(stream_get_contents($file));
+        if ($file !== STDIN) {
+            fclose($file);
+        }
+
+        // start from the current list, which has codes GitHub lacks
+        $fn = SiteLoader::resolve("scripts/emojicodes.json");
+        $cur = file_get_contents($fn);
+        $x = [];
+        foreach ((array) json_decode($cur)->emoji as $code => $text) {
+            $x[$code] = $this->qualified_emoji(self::utf8_code_points($text));
+        }
+
+        $gx = [];
+        foreach ($ghj as $code => $j) {
             if (is_string($j)) {
                 if (preg_match('/emoji\/unicode\/([\da-f]{4,6}(?:-[\da-f]{4,6})*)\./i', $j, $m)) {
-                    $t = "";
-                    foreach (explode("-", $m[1]) as $n => $c) {
-                        $c = intval($c, 16);
-                        if ($n !== 0) {
-                            if ($c === 0x20E3)
-                                $t .= UnicodeHelper::utf8_chr(0xFE0F);
-                            else if ($c < 0x1F1E6 || $c > 0x1F1FF)
-                                $t .= UnicodeHelper::utf8_chr(0x200D);
-                        }
-                        $t .= UnicodeHelper::utf8_chr($c);
+                    $cps = [];
+                    foreach (explode("-", $m[1]) as $c) {
+                        $cps[] = intval($c, 16);
                     }
-                    assert(!isset($x[$i]));
-                    $x[$i] = $t;
+                    $gx[$code] = $this->qualified_emoji($this->joined_emoji($cps));
                 } else {
                     error_log($j);
                 }
             } else if (is_object($j) && isset($j->aliases) && isset($j->emoji)) {
                 foreach ($j->aliases as $a) {
-                    assert(!isset($x[$a]));
-                    $x[$a] = $j->emoji;
+                    $gx[$a] = $this->qualified_emoji(self::utf8_code_points($j->emoji));
                 }
             }
         }
-        if ($file !== STDIN) {
-            fclose($file);
-        }
-
+        $x = array_replace($x, $gx);
         ksort($x, SORT_STRING);
-        fwrite(STDOUT, "{\n\"emoji\":{\n");
-        $n = count($x);
+
+        // replace the `emoji` section of the current file
+        $l = [];
         foreach ($x as $a => $e) {
-            --$n;
-            fwrite(STDOUT, json_encode((string) $a) . ":" . json_encode($e, JSON_UNESCAPED_UNICODE) . ($n ? ",\n" : "\n"));
+            $l[] = json_encode((string) $a) . ":" . json_encode($e, JSON_UNESCAPED_UNICODE);
         }
-        fwrite(STDOUT, "}\n}\n");
+        if (!preg_match('/^"emoji":\{\n.*?\n\}/ms', $cur, $m, PREG_OFFSET_CAPTURE)) {
+            throw new ErrorException("{$fn}: `emoji` section not found");
+        }
+        $section = "\"emoji\":{\n" . join(",\n", $l) . "\n}";
+        fwrite(STDOUT, substr_replace($cur, $section, $m[0][1], strlen($m[0][0])));
         return 0;
+    }
+
+    /** @param string $s
+     * @return list<int> */
+    static function utf8_code_points($s) {
+        preg_match_all('/./us', $s, $m);
+        return array_map("UnicodeHelper::utf8_ord", $m[0]);
+    }
+
+    /** Return GitHub's code points `$cps` with zero-width joiners added
+     * between the emoji they comprise.
+     * @param list<int> $cps
+     * @return list<int> */
+    function joined_emoji($cps) {
+        $out = [];
+        foreach ($cps as $i => $c) {
+            if ($i > 0
+                && $c !== 0x20E3
+                && ($c < 0xE0020 || $c > 0xE007F)
+                && (($this->emojiprop[$c] ?? 0) & self::EMOD) === 0
+                && (($this->emojiprop[$c] ?? 0) & ($this->emojiprop[$cps[$i - 1]] ?? 0) & self::ERI) === 0) {
+                $out[] = 0x200D;
+            }
+            $out[] = $c;
+        }
+        return $out;
+    }
+
+    /** Return the fully-qualified form of the emoji `$cps`: U+FE0F follows
+     * each emoji lacking Emoji_Presentation, unless a modifier follows.
+     * @param list<int> $cps
+     * @return string */
+    function qualified_emoji($cps) {
+        $cps = array_values(array_filter($cps, function ($c) { return $c !== 0xFE0F; }));
+        $t = "";
+        foreach ($cps as $i => $c) {
+            $t .= UnicodeHelper::utf8_chr($c);
+            if ((($this->emojiprop[$c] ?? 0) & (self::EMOJI | self::EPRES)) === self::EMOJI
+                && (($this->emojiprop[$cps[$i + 1] ?? 0] ?? 0) & self::EMOD) === 0) {
+                $t .= UnicodeHelper::utf8_chr(0xFE0F);
+            }
+        }
+        return $t;
     }
 
     /** @param string $fn */
@@ -215,27 +273,17 @@ class UpdateEmojiCodes_Batch {
     function print_regex() {
         $this->parse_emoji_data("-");
 
-        $regex = [];
-
-        // Regional_Indicator Regional_Indicator
-        $ris = [];
-        for ($i = 0x1f1e6; $i <= 0x1f1ff; ++$i) {
-            $ris[] = $i;
-        }
-        $ri = self::ch_list_to_utf16_regex($ris);
-
-        // Emoji properties
-        $epres = [];
-        $enpres = [];
-        $emod = [];
+        // `emojiregex` must match any string in at most one way, or a long
+        // comment can cause catastrophic backtracking. So regional indicators
+        // and modifiers are standalone emoji (flags and skin tones match as
+        // sequences of emoji), and every repetition is nonempty.
+        $estandalone = [];
+        $evs = [];
         foreach ($this->emojiprop as $c => $p) {
-            if (($p & self::EPRES) !== 0) {
-                $epres[] = $c;
+            if (($p & (self::EPRES | self::EMOD | self::ERI)) !== 0) {
+                $estandalone[] = $c;
             } else if (($p & self::EMOJI) !== 0) {
-                $enpres[] = $c;
-            }
-            if (($p & self::EMOD) !== 0) {
-                $emod[] = $c;
+                $evs[] = $c;
             }
         }
 
@@ -244,14 +292,14 @@ class UpdateEmojiCodes_Batch {
             $etag[] = $i;
         }
 
-        $eregex = "(?:(?:" . self::ch_list_to_utf16_regex($epres) . ")\\ufe0f?|"
-            . "(?:" . self::ch_list_to_utf16_regex($enpres) . ")\\ufe0f)"
+        $eregex = "(?:(?:" . self::ch_list_to_utf16_regex($estandalone) . ")\\ufe0f?|"
+            . "(?:" . self::ch_list_to_utf16_regex($evs) . ")\\ufe0f)"
             . "\\u20e3?"
-            . "(?:" . self::ch_list_to_utf16_regex($emod)
-            . "|(?:" . self::ch_list_to_utf16_regex($etag) . ")+"
+            . "(?:(?:" . self::ch_list_to_utf16_regex($etag) . ")+"
             . self::ch_list_to_utf16_regex([0xe007f]) . ")?";
 
-        fwrite(STDOUT, "(?:{$ri}{$ri}|{$eregex}(?:\\u200d{$eregex})*)\n");
+        // up to three space-separated runs of emoji
+        fwrite(STDOUT, "/^(?:^[ \\t]+|(?:{$eregex}(?:\\u200d{$eregex})*)+(?:[ \\t]+|$)){0,3}$/\n");
         return 0;
     }
 
@@ -414,6 +462,7 @@ class UpdateEmojiCodes_Batch {
     static function make_args($argv) {
         global $Opt;
         $arg = (new Getopt)->long(
+            "emoji-data:,e: =FILE Read Unicode `emoji-data.txt` from FILE",
             "absent,a Arguments `emoji-data.txt NamesList.txt`",
             "common,c",
             "dups,d",
@@ -422,7 +471,8 @@ class UpdateEmojiCodes_Batch {
             "regex,r Standard input `emoji-data.txt`",
             "help,h !"
         )->description("Update HotCRP emojicodes.json.
-Usage: php batch/updateemojicodes.php -[acdtmr]")
+Usage: php batch/updateemojicodes.php -e EMOJIDATA.TXT [< GITHUBEMOJI.JSON]
+       php batch/updateemojicodes.php -[acdtmr]")
          ->helpopt("help")
          ->parse($argv);
         $Opt["__no_main"] = true;
