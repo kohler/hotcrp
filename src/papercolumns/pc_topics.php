@@ -17,7 +17,7 @@ class Topics_PaperColumn extends PaperColumn {
         if (!$pl->user->can_view_some_option($this->opt)) {
             return false;
         }
-        $pl->qopts["topics"] = 1;
+        $pl->sqi->want_topics();
         // only managers can see other users’ topic interests
         $this->interest_contact = $pl->reviewer_user();
         if ($this->interest_contact->contactId !== $pl->user->contactId

@@ -592,6 +592,7 @@ src/searchexpr.php
 src/searchoperator.php
 src/searchoperatorset.php
 src/searchparser.php
+src/searchqueryinfo.php
 src/searchselection.php
 src/searchterm.php
 src/searchvisitor.php

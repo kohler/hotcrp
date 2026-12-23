@@ -200,10 +200,6 @@ abstract class SearchTerm {
         return false;
     }
 
-    /** @param array<string,mixed> &$options */
-    function paper_requirements(&$options) {
-    }
-
     /** @param array<int,true> &$oids */
     function paper_options(&$oids) {
     }
@@ -543,11 +539,6 @@ abstract class Op_SearchTerm extends SearchTerm {
         }
         return ["type" => $this->type, "child" => $a];
     }
-    function paper_requirements(&$options) {
-        foreach ($this->child as $ch) {
-            $ch->paper_requirements($options);
-        }
-    }
     function paper_options(&$oids) {
         foreach ($this->child as $ch) {
             $ch->paper_options($oids);
@@ -665,7 +656,7 @@ class Not_SearchTerm extends Op_SearchTerm {
     function sqlexpr(SearchQueryInfo $sqi) {
         $ctx = $sqi->set_context(SearchQueryInfo::CTX_ANY);
         $ff = $this->child[0]->sqlexpr($sqi);
-        $sqi->set_context($ctx);
+        $sqi->restore_context($ctx);
         if ($this->sqlexpr_too_complex()
             || !$this->child[0]->is_sqlexpr_precise()
             || $ff === "false") {
@@ -894,7 +885,7 @@ class Or_SearchTerm extends Op_SearchTerm {
         if ($tsf) {
             $ff[] = Tag_SearchTerm::combine_sqlexpr($tsf);
         }
-        $sqi->set_context($ctx);
+        $sqi->restore_context($ctx);
         return $ff;
     }
 
@@ -970,7 +961,6 @@ class Xor_SearchTerm extends Op_SearchTerm {
         $precise = $this->is_sqlexpr_precise();
         $ctx = $precise ? SearchQueryInfo::CTX_OPTIONAL : SearchQueryInfo::CTX_ANY;
         $ff = Or_SearchTerm::or_sqlexprs($this->child, $sqi, $ctx);
-        $sqi->set_context($ctx);
         if ($this->sqlexpr_too_complex()) {
             return "true";
         } else if (empty($ff)) {
@@ -1205,7 +1195,7 @@ class Then_SearchTerm extends Op_SearchTerm {
         foreach ($this->child as $subt) {
             $ff[] = $subt->sqlexpr($sqi);
         }
-        $sqi->set_context($ctx);
+        $sqi->restore_context($ctx);
         if ($this->sqlexpr_too_complex()) {
             return "true";
         }
@@ -1650,12 +1640,6 @@ class Limit_SearchTerm extends SearchTerm {
         }
     }
 
-    function paper_requirements(&$options) {
-        if (in_array($this->limit, ["reviewable", "ar", "r", "rout"], true)) {
-            $options["reviewSignatures"] = true;
-        }
-    }
-
     function is_sqlexpr_precise() {
         // hidden papers, view limits => imprecise
         if (($this->user->dangerous_track_mask() & Track::FM_VIEW) !== 0) {
@@ -1683,7 +1667,7 @@ class Limit_SearchTerm extends SearchTerm {
     }
 
     function sqlexpr(SearchQueryInfo $sqi) {
-        assert(!$sqi->required() || $sqi->srch->user === $this->user);
+        assert(!$sqi->required() || $sqi->user === $this->user);
 
         $ff = [];
         if (($this->lflag & self::LFLAG_SUBMITTED) !== 0) {
@@ -1720,7 +1704,7 @@ class Limit_SearchTerm extends SearchTerm {
             $arf[] = $this->user->is_author_view_sql($sqi->conflict_table($this->user));
         }
         if ($need_ar & 2) {
-            $sqi->add_reviewer_columns();
+            $sqi->want_reviewer_columns();
             if ($sqi->required()
                 && $this->limit !== "rout"
                 && !$this->user->reviewer_capability_paper_ids()) {
@@ -1753,7 +1737,7 @@ class Limit_SearchTerm extends SearchTerm {
         case "active":
             break;
         case "reviewable":
-            $sqi->add_reviewer_columns();
+            $sqi->want_reviewer_columns();
             if (!$this->reviewer->isPC
                 && (($this->lflag & self::LFLAG_REVIEWER) === 0
                     || $this->user->is_manager())) {
@@ -1947,8 +1931,8 @@ class TextMatch_SearchTerm extends SearchTerm {
     }
 
     function sqlexpr(SearchQueryInfo $sqi) {
-        $sqi->add_column($this->field, "Paper.{$this->field}");
-        $sqi->add_column("dataOverflow", "Paper.dataOverflow");
+        $sqi->add_column($this->field);
+        $sqi->add_column("dataOverflow");
         if ($this->trivial && !$this->authorish) {
             return "(Paper.{$this->field}!='' or Paper.dataOverflow is not null)";
         }

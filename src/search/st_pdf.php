@@ -64,7 +64,7 @@ class PaperPDF_SearchTerm extends SearchTerm {
         return null;
     }
     function sqlexpr(SearchQueryInfo $sqi) {
-        $sqi->add_primary_document_columns();
+        $sqi->want_primary_document();
         if (!$this->present
             && ($this->dtype === null
                 || !$this->user->conf->option_by_id($this->dtype)->always_visible()
@@ -148,7 +148,7 @@ class Pages_SearchTerm extends SearchTerm {
         return null;
     }
     function sqlexpr(SearchQueryInfo $sqi) {
-        $sqi->add_primary_document_columns();
+        $sqi->want_primary_document();
         return "true";
     }
     function test(PaperInfo $row, $xinfo) {

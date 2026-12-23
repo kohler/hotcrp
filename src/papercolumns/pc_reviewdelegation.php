@@ -12,7 +12,7 @@ class ReviewDelegation_PaperColumn extends PaperColumn {
         if (!$pl->user->isPC) {
             return false;
         }
-        $pl->qopts["reviewSignatures"] = true;
+        $pl->sqi->want_reviewSignatures();
         $this->requester = $pl->reviewer_user();
         return true;
     }

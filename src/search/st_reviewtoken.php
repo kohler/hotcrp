@@ -26,7 +26,7 @@ class ReviewToken_SearchTerm extends SearchTerm {
         return new False_SearchTerm;
     }
     function sqlexpr(SearchQueryInfo $sqi) {
-        $sqi->add_review_signature_columns();
+        $sqi->want_reviewSignatures();
         if ($this->any === false) {
             return "true";
         }

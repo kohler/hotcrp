@@ -20,31 +20,22 @@ abstract class Option_SearchTerm extends SearchTerm {
         return $this->option;
     }
 
-    function paper_requirements(&$options) {
-        if ($this->option->id === PaperOption::TOPICSID) {
-            $options["topics"] = true;
-        } else {
-            $options["options"] = true;
-        }
-    }
-
     function paper_options(&$oids) {
         $oids[$this->option->id] = true;
     }
 
     function sqlexpr(SearchQueryInfo $sqi) {
-        if (!$this->option->always_visible()
-            && !$this->user->is_track_manager()) {
-            return "true";
-        }
+        $short_circuit = $this->option->always_visible() || $this->user->is_track_manager();
         if ($this->option->id > 0) {
-            $sqi->add_options_columns();
-            if (!$this->option->include_empty) {
+            $sqi->want_options();
+            if ($short_circuit && !$this->option->include_empty) {
                 return "exists (select * from PaperOption where paperId=Paper.paperId and optionId={$this->option->id})=1";
             }
         } else if ($this->option->id === PaperOption::TOPICSID) {
-            $sqi->add_topics_columns();
-            return "exists (select * from PaperTopic where paperId=Paper.paperId)=1";
+            $sqi->want_topics();
+            if ($short_circuit) {
+                return "exists (select * from PaperTopic where paperId=Paper.paperId)=1";
+            }
         }
         return "true";
     }

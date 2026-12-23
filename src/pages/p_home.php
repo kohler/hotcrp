@@ -266,12 +266,13 @@ class Home_Page {
         if ($user->has_review()) {
             $replist = new PaperList("reviewerHome", new PaperSearch($user, ["q" => "re:me"]));
             $replist->set_table_id_class(null, "pltable-reviewerhome");
-            $rfs = $replist->qopts["scores"] = $this->default_review_fields();
-            $replist->prepare_table_view();
+            $rfs = $this->default_review_fields();
             $missing_rounds = $scores = [];
-            foreach ($rfs as $rf) {
+            foreach ($rfs as $f) {
+                $replist->sqi->want_review_field($f);
                 $scores[] = [];
             }
+            $replist->prepare_table_view();
             foreach ($replist->unordered_rowset() as $prow) {
                 foreach ($prow->reviews_by_user($user, $user->review_tokens()) as $rrow) {
                     if ($rrow->is_ghost()) {

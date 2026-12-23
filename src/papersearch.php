@@ -158,190 +158,6 @@ class SearchStringContext {
     }
 }
 
-class SearchQueryInfo {
-    /** @var PaperSearch
-     * @readonly */
-    public $srch;
-    /** @var array<string,?list<string>> */
-    public $tables = [];
-    /** @var array<string,string> */
-    public $columns = [];
-    /** @var array<string,mixed> */
-    public $query_options = [];
-    /** @var int */
-    private $context = 0;
-    private $_has_my_review = false;
-    private $_has_review_signatures = false;
-    /** @var list<ReviewField> */
-    private $_review_scores;
-
-    const CTX_REQUIRED = 0;
-    const CTX_OPTIONAL = 1;
-    const CTX_ANY = 2;
-
-    function __construct(PaperSearch $srch) {
-        $this->srch = $srch;
-        if (!$srch->user->allow_admin_all()) {
-            $this->add_reviewer_columns();
-        }
-        $this->tables["Paper"] = [];
-    }
-
-    /** @return 0|1|2 */
-    function context() {
-        return $this->context;
-    }
-
-    /** @return bool */
-    function required() {
-        return $this->context === self::CTX_REQUIRED;
-    }
-
-    /** @return bool */
-    function included() {
-        return $this->context <= self::CTX_OPTIONAL;
-    }
-
-    /** @param 0|1|2 $context
-     * @return 0|1|2 */
-    function set_context($context) {
-        $old_context = $this->context;
-        $this->context = max($this->context, $context);
-        return $old_context;
-    }
-
-    /** @param string $table
-     * @param list<string> $joiner
-     * @param bool $required
-     * @return ?string */
-    function try_add_table($table, $joiner, $required = false) {
-        // All added tables must match at most one Paper row each,
-        // except MyReviews. A `_`-suffixed name is numbered, but reuses an
-        // existing table with the same definition.
-        if (str_ends_with($table, "_")) {
-            $prefix = $table;
-            $table .= count($this->tables);
-            foreach ($this->tables as $t => $tj) {
-                if (str_starts_with($t, $prefix)
-                    && array_slice($tj, 1) === array_slice($joiner, 1)) {
-                    $table = $t;
-                    break;
-                }
-            }
-        }
-        if (!isset($this->tables[$table])) {
-            if (!$required && count($this->tables) > 32) {
-                return null;
-            }
-            $this->tables[$table] = $joiner;
-        } else if ($joiner[0] === "join") {
-            $this->tables[$table][0] = "join";
-        }
-        return $table;
-    }
-
-    /** @param string $table
-     * @param list<string> $joiner
-     * @return string */
-    function add_table($table, $joiner = null) {
-        return $this->try_add_table($table, $joiner, true);
-    }
-
-    /** @param string $name
-     * @return bool */
-    function has_column($name) {
-        return isset($this->columns[$name]);
-    }
-
-    /** @param string $name
-     * @param string $expr */
-    function add_column($name, $expr) {
-        assert(!isset($this->columns[$name]) || $this->columns[$name] === $expr);
-        $this->columns[$name] = $expr;
-    }
-
-    /** @return ?string */
-    function conflict_table(Contact $user) {
-        if ($user->contactXid > 0) {
-            return $this->add_table("PaperConflict{$user->contactXid}", ["left join", "PaperConflict", "{}.contactId={$user->contactXid}"]);
-        }
-        return null;
-    }
-    function add_options_columns() {
-        $this->columns["optionIds"] = "coalesce((select group_concat(PaperOption.optionId, '#', value) from PaperOption force index (primary) where paperId=Paper.paperId), '')";
-    }
-    function add_topics_columns() {
-        if ($this->srch->conf->has_topics()) {
-            $this->columns["topicIds"] = "coalesce((select group_concat(topicId) from PaperTopic force index (primary) where PaperTopic.paperId=Paper.paperId), '')";
-        }
-    }
-    function add_my_conflictType_column() {
-        $ct = $this->conflict_table($this->srch->user);
-        $this->add_column("conflictType", $ct ? "{$ct}.conflictType" : "null");
-    }
-    function add_reviewer_columns() {
-        $this->_has_my_review = true;
-    }
-    function add_review_signature_columns() {
-        $this->_has_review_signatures = true;
-    }
-    function finish_reviewer_columns() {
-        $user = $this->srch->user;
-        if ($this->_has_my_review) {
-            $this->add_my_conflictType_column();
-        }
-        if ($this->_has_review_signatures) {
-            $this->add_column("reviewSignatures", "coalesce((select " . ReviewInfo::review_signature_sql($user->conf, $this->_review_scores) . " from PaperReview r force index (primary) where r.paperId=Paper.paperId), '')");
-        } else if ($this->_has_my_review) {
-            if (isset($this->tables["MyReviews"])) {
-                $this->add_column("myReviewPermissions", "coalesce(" . PaperInfo::my_review_permissions_sql("MyReviews.") . ", '')");
-            } else if (($act_reviewer_sql = $user->act_reviewer_sql("PaperReview", false)) === "false") {
-                $this->add_column("myReviewPermissions", "''");
-            } else {
-                $this->add_column("myReviewPermissions", "coalesce((select " . PaperInfo::my_review_permissions_sql() . " from PaperReview force index (primary) where PaperReview.paperId=Paper.paperId and {$act_reviewer_sql} group by paperId), '')");
-            }
-        }
-    }
-    /** @param ReviewField $f */
-    function add_score_column($f) {
-        if (is_string($f)) {
-            error_log("add_score_column error: " . debug_string_backtrace());
-            $f = $this->srch->conf->review_field($f);
-        }
-        $this->add_review_signature_columns();
-        if ($f && $f->main_storage && !in_array($f, $this->_review_scores ?? [], true)) {
-            $this->_review_scores[] = $f;
-        }
-    }
-    function add_review_word_count_columns() {
-        $this->add_review_signature_columns();
-        if (!isset($this->columns["reviewWordCountSignature"])) {
-            $this->add_column("reviewWordCountSignature", "coalesce((select group_concat(coalesce(reviewWordCount,'.') order by reviewId) from PaperReview force index (primary) where PaperReview.paperId=Paper.paperId), '')");
-        }
-    }
-    function add_comment_signature_columns() {
-        if (!isset($this->columns["commentSkeletonInfo"])) {
-            $this->add_column("commentSkeletonInfo", "coalesce((select group_concat(commentId, ';', contactId, ';', commentType, ';', commentRound, ';', timeModified, ';', coalesce(commentTags,'') separator '|') from PaperComment where paperId=Paper.paperId), '')");
-        }
-    }
-    function add_allConflictType_column() {
-        if (!isset($this->columns["allConflictType"])) {
-            $this->add_column("allConflictType", "coalesce((select group_concat(contactId, ' ', conflictType) from PaperConflict force index (paperId) where PaperConflict.paperId=Paper.paperId), '')");
-        }
-    }
-    function add_primary_document_columns() {
-        // columns consumed by `PaperInfo::viewable_primary_document` and
-        // `DocumentInfo::make_primary_document`
-        $this->add_column("paperStorageId", "Paper.paperStorageId");
-        $this->add_column("finalPaperStorageId", "Paper.finalPaperStorageId");
-        $this->add_column("mimetype", "Paper.mimetype");
-        $this->add_column("sha1", "Paper.sha1");
-        $this->add_column("timestamp", "Paper.timestamp");
-        $this->add_column("size", "Paper.size");
-        $this->add_column("pdfFormatStatus", "Paper.pdfFormatStatus");
-    }
-}
-
 class PaperSearch extends MessageSet {
     /** Maximum nesting of default-keyword groups like `ti:(...)` */
     const MAX_KEYWORD_DEPTH = 40;
@@ -1298,17 +1114,8 @@ class PaperSearch extends MessageSet {
 
     /** @return PaperInfoSet */
     private function _prepare_rowset(SearchTerm $qe) {
-        $sqi = new SearchQueryInfo($this);
-        $sqi->add_column("paperId", "Paper.paperId");
-        // always include columns needed by rights machinery
-        $sqi->add_column("timeSubmitted", "Paper.timeSubmitted");
-        $sqi->add_column("timeWithdrawn", "Paper.timeWithdrawn");
-        $sqi->add_column("outcome", "Paper.outcome");
-        $sqi->add_column("leadContactId", "Paper.leadContactId");
-        $sqi->add_column("managerContactId", "Paper.managerContactId");
-        if ($this->conf->submission_blindness() === Conf::BLIND_OPTIONAL) {
-            $sqi->add_column("blind", "Paper.blind");
-        }
+        $sqi = new SearchQueryInfo($this->user, SearchQueryInfo::CTX_REQUIRED);
+        $sqi->init_search();
 
         // Timing-channel mitigation: an imprecise search returns a SQL
         // superset whose size can depend on information the user cannot see,
@@ -1348,31 +1155,11 @@ class PaperSearch extends MessageSet {
 
         // add permissions tables and columns
         // XXX some of this should be shared with paperQuery
-        if ($this->conf->rights_need_tags()
-            || $this->conf->has_tracks() /* XXX probably only need check_track_view_sensitivity */
-            || ($sqi->query_options["tags"] ?? false)) {
-            $sqi->add_column("paperTags", "coalesce((select group_concat(' ', tag, '#', tagIndex separator '') from PaperTag force index (primary) where PaperTag.paperId=Paper.paperId), '')");
-        }
-        if ($sqi->query_options["reviewSignatures"] ?? false) {
-            $sqi->add_review_signature_columns();
-        }
-        foreach ($sqi->query_options["scores"] ?? [] as $f) {
-            $sqi->add_score_column($f);
-        }
-        if ($sqi->query_options["reviewWordCounts"] ?? false) {
-            $sqi->add_review_word_count_columns();
-        }
-        if ($sqi->query_options["authorInformation"] ?? false) {
-            $sqi->add_column("authorInformation", "Paper.authorInformation");
-        }
-        if ($sqi->query_options["primaryDocument"] ?? false) {
-            $sqi->add_primary_document_columns();
-        }
+        $ctx = $sqi->set_context(SearchQueryInfo::CTX_ANY);
         foreach ($this->conf->rights_terms() as $st) {
-            $ctx = $sqi->set_context(SearchQueryInfo::CTX_ANY);
             $st->sqlexpr($sqi);
-            $sqi->set_context($ctx);
         }
+        $sqi->restore_context($ctx);
 
         // create query
         $sqi->finish_reviewer_columns();

@@ -54,15 +54,10 @@ final class Conflict_SearchTerm extends SearchTerm {
         $mt->self = $mt->self && $st->self;
         return $mt;
     }
-    function paper_requirements(&$options) {
-        if (!$this->self) {
-            $options["allConflictType"] = true;
-        }
-    }
     function sqlexpr(SearchQueryInfo $sqi) {
         $cidsql = $this->ccm->contact_match_sql("contactId");
         if ($this->self) {
-            $sqi->add_my_conflictType_column();
+            $sqi->want_my_conflictType();
             // The searcher always sees their own conflicts, so an exact prefilter is safe.
             $snc = $this->ccm->simplified_nonnegative_comparison();
             if ($snc === ">0" || $snc === "=0") {
@@ -75,7 +70,7 @@ final class Conflict_SearchTerm extends SearchTerm {
         // (`test()` gates each on `can_view_conflicts`), so the prefilter must be a
         // conservative superset — never a subtractive `not exists`/upper-bound that
         // would drop a paper with a hidden conflict that `test()` would keep.
-        $sqi->add_allConflictType_column();
+        $sqi->want_allConflictType();
         $cnc = $this->ccm->conservative_nonnegative_comparison();
         if ($cnc === ">=0") {
             return "true";

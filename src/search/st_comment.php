@@ -114,7 +114,7 @@ class Comment_SearchTerm extends SearchTerm {
         return $this->tags->test($t);
     }
     function sqlexpr(SearchQueryInfo $sqi) {
-        $sqi->add_comment_signature_columns();
+        $sqi->want_comment_skeletons();
         if (!$sqi->included()) {
             return "true";
         }

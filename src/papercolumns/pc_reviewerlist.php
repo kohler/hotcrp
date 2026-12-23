@@ -31,11 +31,11 @@ class ReviewerList_PaperColumn extends PaperColumn {
             && $pl->conf->has_topics();
         $this->pref = ($this->view_option("pref") ?? $this->topics ?? false)
             && $pl->user->allow_view_preference(null);
-        $pl->qopts["reviewSignatures"] = true;
+        $pl->sqi->want_reviewSignatures();
         if ($this->pref) {
-            $pl->qopts["allReviewerPreference"] = true;
+            $pl->sqi->want_allReviewerPreference();
             if ($this->topics && $pl->conf->has_topics()) {
-                $pl->qopts["topics"] = true;
+                $pl->sqi->want_topics();
             }
         }
         if ($pl->conf->review_blindness() === Conf::BLIND_OPTIONAL

@@ -1556,7 +1556,8 @@ class FormulaCompiler {
     private $_lflags = 0;
     /** @var int */
     public $indent = 2;
-    public $queryOptions = [];
+    /** @var SearchQueryInfo */
+    public $sqi;
     private $_stack = [];
     /** @var ?FormulaCompiler */
     public $term_compiler;
@@ -1580,6 +1581,7 @@ class FormulaCompiler {
         $this->formula = $formula;
         $this->tagger = new Tagger($formula->user);
         $this->external_index_type = $formula->external_index_type();
+        $this->sqi = new SearchQueryInfo($this->user, SearchQueryInfo::CTX_ANY);
     }
 
     /** @return FormulaCompiler */
@@ -1675,7 +1677,7 @@ class FormulaCompiler {
     /** @return string */
     function prow_viewable_conflict_types() {
         if ($this->ensure_gvar('$conflict_types')) {
-            $this->queryOptions["allConflictType"] = true;
+            $this->sqi->want_allConflictType();
             $prow = $this->_prow();
             $this->gstmt[] = "\$conflict_types = {$prow}->viewable_conflict_types(\$user);";
         }
@@ -1685,7 +1687,7 @@ class FormulaCompiler {
     /** @return string */
     function prow_tags() {
         if ($this->ensure_gvar('$tags')) {
-            $this->queryOptions["tags"] = true;
+            $this->sqi->want_tags();
             $this->gstmt[] = "\$tags = " . $this->_prow() . "->searchable_tags(\$user);";
         }
         return '$tags';
@@ -1695,7 +1697,7 @@ class FormulaCompiler {
     function prow_option_value(PaperOption $o) {
         $n = '$ov_' . ($o->id < 0 ? "m" . -$o->id : $o->id);
         if ($this->ensure_gvar($n)) {
-            $this->queryOptions["options"] = true;
+            $this->sqi->want_options();
             $this->gstmt[] = "{$n} = " . $this->_prow() . "->option({$o->id});";
             $this->gstmt[] = "if ({$n} && !\$user->can_view_option(" . $this->_prow() . ", {$n}->option)) {";
             $this->gstmt[] = "  {$n} = null;";
@@ -1707,7 +1709,7 @@ class FormulaCompiler {
     /** @return string */
     function prow_primary_document() {
         if ($this->ensure_gvar('$primary_document')) {
-            $this->queryOptions["primaryDocument"] = true;
+            $this->sqi->want_primary_document();
             $prow = $this->_prow();
             $this->gstmt[] = "\$primary_document = {$prow}->viewable_primary_document(\$user);";
         }
@@ -1769,7 +1771,7 @@ class FormulaCompiler {
             $this->term_error = true;
         }
         $this->indexed = true;
-        $this->queryOptions["reviewSignatures"] = true;
+        $this->sqi->want_reviewSignatures();
         $it = $this->index_type ? : $this->external_index_type;
         if ($it === Fexpr::IDX_MY) {
             return $this->define_gvar('$myrrow', $this->_prow() . "->viewable_review_by_user({$this->user->contactId}, \$user)");
@@ -1827,7 +1829,7 @@ class FormulaCompiler {
         }
         $it = $this->index_type ? : $this->external_index_type;
         $this->indexed = true;
-        $this->queryOptions["allReviewerPreference"] = true;
+        $this->sqi->want_allReviewerPreference();
         if ($it === Fexpr::IDX_MY) {
             $prow = $this->_prow();
             return $this->define_gvar('$mypref', "{$prow}->preference(\$user)");
@@ -1849,17 +1851,15 @@ class FormulaCompiler {
 
     /** @param ReviewField $f */
     function ensure_scores($f) {
-        if (!in_array($f, $this->queryOptions["scores"] ?? [], true)) {
-            $this->queryOptions["scores"][] = $f;
-        }
         if ($this->ensure_gvar('$ensure_score_' . $f->short_id)) {
+            $this->sqi->want_review_field($f);
             $this->g0stmt[] = "\$prow->ensure_review_field_order({$f->order});";
         }
     }
 
     function ensure_review_word_counts() {
-        $this->queryOptions["reviewWordCounts"] = true;
         if ($this->ensure_gvar('$ensure_reviewWordCounts')) {
+            $this->sqi->want_review_word_counts();
             $this->g0stmt[] = "\$prow->ensure_review_word_counts();";
         }
     }
@@ -1947,7 +1947,7 @@ class FormulaCompiler {
             return '$cvreviews';
         } else if (($index_type & Fexpr::IDXM_REVIEW) === $index_type) {
             if ($this->ensure_gvar('$vreviews')) {
-                $this->queryOptions["reviewSignatures"] = true;
+                $this->sqi->want_reviewSignatures();
                 $this->gstmt[] = "\$vreviews = " . $this->_prow() . "->viewable_reviews_as_display(\$user);";
             }
             return '$vreviews';
@@ -2765,16 +2765,19 @@ final class Formula implements JsonSerializable {
     }
 
 
-    function add_query_options(&$queryOptions) {
+    /** @param SearchQueryInfo $sqi */
+    function add_query_options($sqi) {
         if ($this->ok()) {
             $state = new FormulaCompiler($this);
-            $state->queryOptions =& $queryOptions;
+            $state->sqi = $sqi;
+            $ctx = $sqi->set_context(SearchQueryInfo::CTX_ANY);
             $this->_fexpr->compile($state);
             // (index the way `prepare_indexer` will)
             $index_type = $this->_external_index_type ? : $this->_index_type;
             if ($index_type > 0) {
                 $state->index_range($index_type);
             }
+            $sqi->restore_context($ctx);
         }
     }
 

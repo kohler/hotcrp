@@ -96,7 +96,7 @@ class Tag_PaperColumn extends PaperColumn {
         } else {
             $this->className = "pl_tag" . ($this->format & self::F_VALUE ? "val" : "");
         }
-        $pl->qopts["tags"] = 1;
+        $pl->sqi->want_tags();
         return true;
     }
     private function prepare_editable(PaperList $pl, $visible) {

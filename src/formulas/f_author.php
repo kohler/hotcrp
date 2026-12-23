@@ -45,7 +45,7 @@ class Author_Fexpr extends Fexpr {
     }
     function compile(FormulaCompiler $state) {
         $prow = $state->_prow();
-        $state->queryOptions["authorInformation"] = true;
+        $state->sqi->add_column("authorInformation");
         if ($this->matchtype === null) {
             $v = "count({$prow}->author_list())";
         } else if ($this->matchtype === "none") {

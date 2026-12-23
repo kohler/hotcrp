@@ -1398,16 +1398,18 @@ class FormulaGraph extends MessageSet {
 
         // load data
         $paperIds = array_keys($this->papermap);
-        $queryOptions = ["paperId" => $paperIds, "tags" => true];
+        $sqi = new SearchQueryInfo($this->user, SearchQueryInfo::CTX_ANY);
+        $sqi->want_tags();
         foreach ($this->fxs as $f) {
-            $f->add_query_options($queryOptions);
+            $f->add_query_options($sqi);
         }
-        $this->fy->add_query_options($queryOptions);
+        $this->fy->add_query_options($sqi);
         if (($this->fx && $this->fx->indexed()) || $this->fy->indexed()) {
-            $queryOptions["reviewSignatures"] = true;
+            $sqi->want_reviewSignatures();
         }
+        $sqi->set_query_option("paperId", $paperIds);
 
-        $rowset = $this->conf->paper_set($queryOptions, $this->user);
+        $rowset = $this->conf->paper_set($sqi->query_options, $this->user);
         $rowset->apply_filter(function ($prow) {
             return $this->user->can_view_paper($prow);
         });

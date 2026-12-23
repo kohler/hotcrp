@@ -243,7 +243,7 @@ class Title_PaperColumn extends PaperColumn {
                 && $pl->conf->tags()->has(TagInfo::TFM_DECORATION);
         }
         if ($this->want_decoration) {
-            $pl->qopts["tags"] = 1;
+            $pl->sqi->want_tags();
         }
         if ($this->want_pdf
             && !$pl->user->can_view_some_option($pl->conf->option_by_id(DTYPE_SUBMISSION))
@@ -304,7 +304,7 @@ class Status_PaperColumn extends PaperColumn {
     function prepare(PaperList $pl, $visible) {
         $this->show_submitted = $pl->search->show_submitted_status();
         if ($pl->search->limit_term()->is_author()) {
-            $pl->qopts["timeAcceptNotified"] = true;
+            $pl->sqi->add_column("timeAcceptNotified");
         }
         return true;
     }
@@ -361,11 +361,10 @@ class ReviewStatus_PaperColumn extends PaperColumn {
         if ($pl->user->privChair
             || $pl->user->is_reviewer()
             || $pl->conf->time_some_author_view_review()) {
-            $pl->qopts["reviewSignatures"] = true;
+            $pl->sqi->want_reviewSignatures();
             return true;
-        } else {
-            return false;
         }
+        return false;
     }
     private function data(PaperInfo $row, Contact $user) {
         $want_assigned = !$row->has_conflict($user) || $user->is_admin($row);
@@ -813,7 +812,7 @@ class TagList_PaperColumn extends PaperColumn {
         if (!$pl->user->can_view_tags(null)) {
             return false;
         }
-        $pl->qopts["tags"] = 1;
+        $pl->sqi->want_tags();
         $this->editable = $this->view_option("edit") ?? false;
         if ($this->editable) {
             $pl->has_editable_tags = true;
@@ -872,7 +871,7 @@ abstract class ScoreGraph_PaperColumn extends PaperColumn {
         }
         if ($this->cid !== $pl->user->contactId
             && (!$pl->user->privChair || $pl->conf->has_any_manager())) {
-            $pl->qopts["reviewSignatures"] = true;
+            $pl->sqi->want_reviewSignatures();
         }
     }
     /** @return ScoreInfo */
@@ -923,9 +922,7 @@ class Score_PaperColumn extends ScoreGraph_PaperColumn {
         if ($this->format_field->view_score <= $bound) {
             return false;
         }
-        if (!in_array($this->format_field, $pl->qopts["scores"] ?? [], true)) {
-            $pl->qopts["scores"][] = $this->format_field;
-        }
+        $pl->sqi->want_review_field($this->format_field);
         $this->any_review = !!$this->view_option("anyre");
         parent::prepare($pl, $visible);
         return true;

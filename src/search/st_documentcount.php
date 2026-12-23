@@ -1,6 +1,6 @@
 <?php
 // search/st_documentcount.php -- HotCRP helper class for searching for papers
-// Copyright (c) 2006-2022 Eddie Kohler; see LICENSE.
+// Copyright (c) 2006-2026 Eddie Kohler; see LICENSE.
 
 class DocumentCount_SearchTerm extends Option_SearchTerm {
     /** @var int */
@@ -18,7 +18,7 @@ class DocumentCount_SearchTerm extends Option_SearchTerm {
         return [$this->type, $this->option->search_keyword(), CountMatcher::unparse_relation($this->compar), $this->value];
     }
     function sqlexpr(SearchQueryInfo $sqi) {
-        $sqi->add_options_columns();
+        $sqi->want_options();
         return CountMatcher::compare(0, $this->compar, $this->value) ? "true" : parent::sqlexpr($sqi);
     }
     function test(PaperInfo $row, $xinfo) {

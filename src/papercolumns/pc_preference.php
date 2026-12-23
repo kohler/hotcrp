@@ -55,7 +55,7 @@ class Preference_PaperColumn extends PaperColumn {
         $this->secondary_sort_topic_score = $this->view_option("topics") ?? false;
         $this->all = $this->view_option("all") ?? false;
         if ($this->secondary_sort_topic_score) {
-            $pl->qopts["topics"] = 1;
+            $pl->sqi->want_topics();
         }
         $this->prefix =  "";
         if ($this->as_row) {

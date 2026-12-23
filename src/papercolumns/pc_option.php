@@ -19,7 +19,7 @@ class Option_PaperColumn extends PaperColumn {
         if (!$pl->user->can_view_some_option($this->opt)) {
             return false;
         }
-        $pl->qopts["options"] = true;
+        $pl->sqi->want_options();
         if (($visible & FieldRender::CFLIST) !== 0) {
             $this->fr = new FieldRender($pl->render_context | ($this->as_row ? FieldRender::CFROW : FieldRender::CFCOLUMN), $pl->user);
             $this->fr->set_column($this);

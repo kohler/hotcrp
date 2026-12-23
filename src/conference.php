@@ -3301,12 +3301,12 @@ class Conf {
             } else {
                 $pids = $paper;
             }
-            $qopt = [];
+            $sqi = new SearchQueryInfo($this->root_user(), SearchQueryInfo::CTX_ANY);
             foreach ($this->tags()->entries_having(TagInfo::TF_AUTOMATIC) as $dt) {
-                $dt->automatic_search_term()->paper_requirements($qopt);
+                $dt->automatic_search_term()->sqlexpr($sqi);
             }
-            $qopt["paperId"] = $pids;
-            $rowset = $this->paper_set($qopt);
+            $sqi->query_options["paperId"] = $pids;
+            $rowset = $this->paper_set($sqi->query_options);
             foreach ($this->tags()->entries_having(TagInfo::TF_AUTOMATIC) as $dt) {
                 $fexpr = $dt->automatic_formula_expression();
                 foreach ($rowset as $prow) {

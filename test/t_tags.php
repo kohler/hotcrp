@@ -150,6 +150,47 @@ class Tags_Tester {
         xassert_search_all($this->u_chair, "#nau1", "");
     }
 
+    function test_automatic_tag_formula_reference_paper_fields() {
+        // a formula may refer to an automatic tag whose search reads paper
+        // fields, such as the title, that search rows load only on request
+        xassert_search_all($this->u_chair, "ti:scalable sort:id", "1 4 17 22");
+        $sv = (new SettingValues($this->u_chair))->add_json_string('{
+            "automatic_tag": [
+                {"tag": "tisc", "search": "ti:scalable"},
+                {"tag": "tiscf", "search": "formula:(#tisc)"},
+                {"tag": "tiscnf", "search": "1-10 formula:(!#tisc)"},
+                {"tag": "tiscv", "search": "1-10", "value": "#tisc ? 2 : 1"},
+                {"tag": "tiscvs", "search": "1-10 #tiscv<2"},
+                {"tag": "tiscff", "search": "formula:(#tiscf && count(conflict)<100)"}
+            ]
+        }');
+        xassert($sv->execute());
+        $check = function () {
+            xassert_search_all($this->u_chair, "#tisc sort:id", "1 4 17 22");
+            xassert_search_all($this->u_chair, "#tiscf sort:id", "1 4 17 22");
+            xassert_search_all($this->u_chair, "#tiscnf sort:id", "2 3 5 6 7 8 9 10");
+            xassert_search_all($this->u_chair, "#tiscv#2 sort:id", "1 4");
+            xassert_search_all($this->u_chair, "#tiscvs sort:id", "2 3 5 6 7 8 9 10");
+            xassert_search_all($this->u_chair, "#tiscff sort:id", "1 4 17 22");
+        };
+
+        // complete and per-paper updates agree
+        $this->conf->update_automatic_tags();
+        $check();
+        $this->conf->update_automatic_tags(range(1, 25));
+        $check();
+
+        $sv = (new SettingValues($this->u_chair))->add_json_string('{
+            "automatic_tag": [
+                {"tag": "tisc", "delete": true}, {"tag": "tiscf", "delete": true},
+                {"tag": "tiscnf", "delete": true}, {"tag": "tiscv", "delete": true},
+                {"tag": "tiscvs", "delete": true}, {"tag": "tiscff", "delete": true}
+            ]
+        }');
+        xassert($sv->execute());
+        xassert_search_all($this->u_chair, "#tisc OR #tiscf OR #tiscnf OR #tiscv OR #tiscvs OR #tiscff", "");
+    }
+
     function test_automatic_tag_search_references() {
         // a search that refers to an automatic tag must not change that
         // tag's own search

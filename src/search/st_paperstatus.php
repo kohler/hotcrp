@@ -17,18 +17,17 @@ class PaperStatus_SearchTerm extends SearchTerm {
         }
         if ($fval[0] === "outcome") {
             return new Decision_SearchTerm($srch, $fval[1]);
-        } else {
-            if ($srch->limit_term()->is_submitted()
-                && ($fval[0] !== "timeSubmitted" || $fval[1] !== ">0")) {
-                $srch->lwarning($sword, "<0>Matches nothing because this search is limited to completed submissions");
-            }
-            return new PaperStatus_SearchTerm($fval);
         }
+        if ($srch->limit_term()->is_submitted()
+            && ($fval[0] !== "timeSubmitted" || $fval[1] !== ">0")) {
+            $srch->lwarning($sword, "<0>Matches nothing because this search is limited to completed submissions");
+        }
+        return new PaperStatus_SearchTerm($fval);
     }
     function sqlexpr(SearchQueryInfo $sqi) {
         $q = [];
         for ($i = 0; $i < count($this->match); $i += 2) {
-            $sqi->add_column($this->match[$i], "Paper." . $this->match[$i]);
+            $sqi->add_column($this->match[$i]);
             $q[] = "Paper." . $this->match[$i] . CountMatcher::sqlexpr_using($this->match[$i+1]);
         }
         return self::andjoin_sqlexpr($q);

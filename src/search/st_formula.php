@@ -54,7 +54,7 @@ class Formula_SearchTerm extends SearchTerm {
         $this->formula->paper_options($oids);
     }
     function sqlexpr(SearchQueryInfo $sqi) {
-        $this->formula->add_query_options($sqi->query_options);
+        $this->formula->add_query_options($sqi);
         return "true";
     }
     function need_pretest() {

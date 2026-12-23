@@ -23,7 +23,7 @@ class FormulaGraph_PaperColumn extends ScoreGraph_PaperColumn {
         if ($this->formula->indexed()) {
             $this->indexer = $this->formula->prepare_indexer();
         }
-        $this->formula->add_query_options($pl->qopts);
+        $this->formula->add_query_options($pl->sqi);
         parent::prepare($pl, $visible);
         return true;
     }

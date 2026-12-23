@@ -615,7 +615,7 @@ class PaperListView_Tester {
 
         $sp = new Search_Page($this->u_chair, new SearchSelection);
         $sp->pl = new PaperList("pl", new PaperSearch($this->u_chair, ["q" => "1", "t" => "s"]), ["sort" => true], $this->qreq());
-        $sp->pl->qopts["options"] = true;
+        $sp->pl->sqi->want_options();
         (new ReflectionMethod($sp, "prepare_display_options"))->invoke($sp);
         $html = join("", array_merge(...array_values($sp->items)));
         xassert_str_contains($html, "&lt;b&gt;Bold&lt;/b&gt; field");

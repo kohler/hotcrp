@@ -194,14 +194,10 @@ class Review_SearchTerm extends SearchTerm {
         return new False_SearchTerm;
     }
 
-    function paper_requirements(&$options) {
-        $options["reviewSignatures"] = true;
-    }
-
     function sqlexpr(SearchQueryInfo $sqi) {
-        $sqi->add_review_signature_columns();
+        $sqi->want_reviewSignatures();
         if ($this->rsm->has_wordcount()) {
-            $sqi->add_review_word_count_columns();
+            $sqi->want_review_word_counts();
         }
 
         // Make the database query conservative (so change equality

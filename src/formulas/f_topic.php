@@ -41,7 +41,7 @@ class Topic_Fexpr extends Fexpr {
         $oids[PaperOption::TOPICSID] = true;
     }
     function compile(FormulaCompiler $state) {
-        $state->queryOptions["topics"] = true;
+        $state->sqi->want_topics();
         $texpr = $state->_prow() . "->topic_list()";
         if ($this->topic_idx >= 0) {
             $texpr = "(\$user->can_view_option(\$prow, \$formula->info[{$this->topic_idx}]) ? {$texpr} : [])";

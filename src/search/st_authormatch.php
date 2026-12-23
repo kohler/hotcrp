@@ -34,10 +34,10 @@ class AuthorMatch_SearchTerm extends SearchTerm {
 
     function sqlexpr(SearchQueryInfo $sqi) {
         if ($this->type !== "comatch") {
-            $sqi->add_column("authorInformation", "Paper.authorInformation");
+            $sqi->add_column("authorInformation");
         }
         if ($this->type !== "aumatch") {
-            $sqi->add_column("collaborators", "Paper.collaborators");
+            $sqi->add_column("collaborators");
         }
         if ($this->type === "aumatch") {
             return "Paper.authorInformation!=''";

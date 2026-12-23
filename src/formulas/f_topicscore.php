@@ -25,7 +25,7 @@ class TopicScore_Fexpr extends Fexpr {
         $oids[PaperOption::TOPICSID] = true;
     }
     function compile(FormulaCompiler $state) {
-        $state->queryOptions["topics"] = true;
+        $state->sqi->want_topics();
         $prow = $state->_prow();
         $uid = $state->current_uid();
         $tscores = $state->define_gvar('$topic_scores', '[]');

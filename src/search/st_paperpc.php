@@ -35,7 +35,7 @@ class PaperPC_SearchTerm extends SearchTerm {
         return $qt;
     }
     function sqlexpr(SearchQueryInfo $sqi) {
-        $sqi->add_column($this->fieldname, "Paper.{$this->fieldname}");
+        $sqi->add_column($this->fieldname);
         // An unviewable field reads as 0
         if (CountMatcher::compare_using(0, $this->match)) {
             return "true";

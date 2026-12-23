@@ -27,7 +27,7 @@ class CmtAfter_SearchTerm extends SearchTerm {
         return new CmtAfter_SearchTerm($srch->user, $cm, $t);
     }
     function sqlexpr(SearchQueryInfo $sqi) {
-        $sqi->add_comment_signature_columns();
+        $sqi->want_comment_skeletons();
         if ($this->cm->test(0)) {
             return "true";
         }

@@ -20,6 +20,7 @@ class Search_Fexpr extends Fexpr {
         return $this->term->about();
     }
     function compile(FormulaCompiler $state) {
+        $this->term->sqlexpr($state->sqi);
         $prow = $state->_prow();
         return "Search_Fexpr::eval(\$formula,{$this->stindex},{$prow})";
     }

@@ -10,7 +10,7 @@ class Desirability_PaperColumn extends PaperColumn {
         if (!$pl->user->is_manager()) {
             return false;
         }
-        $pl->qopts["allReviewerPreference"] = true;
+        $pl->sqi->want_allReviewerPreference();
         return true;
     }
     function compare(PaperInfo $a, PaperInfo $b, PaperList $pl) {

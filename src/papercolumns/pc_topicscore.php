@@ -31,7 +31,7 @@ class TopicScore_PaperColumn extends PaperColumn {
             || !$pl->user->can_view_some_option($this->opt)) {
             return false;
         }
-        $pl->qopts["topics"] = 1;
+        $pl->sqi->want_topics();
         $this->safe = $this->opt->always_visible()
             && ($this->viewer === $this->user
                 || $this->viewer->privChair);

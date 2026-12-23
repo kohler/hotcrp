@@ -582,27 +582,27 @@ class Search_Tester {
         xassert(!empty($any) && !empty($none));
         foreach ([" ", " OR ", " THEN "] as $op) {
             $srch = new PaperSearch($u, join($op, array_fill(0, $n, "re:any")));
-            xassert_str_contains($srch->main_term()->sqlexpr(new SearchQueryInfo($srch)), "PaperReview");
+            xassert_str_contains($srch->main_term()->sqlexpr(new SearchQueryInfo($u)), "PaperReview");
             xassert_eqq($srch->paper_ids(), $any);
             $srch = new PaperSearch($u, join($op, array_fill(0, $n + 1, "re:any")));
-            xassert_eqq($srch->main_term()->sqlexpr(new SearchQueryInfo($srch)), "true");
-            xassert_eqq($srch->main_term()->precise_sqlexpr(new SearchQueryInfo($srch)), "true");
+            xassert_eqq($srch->main_term()->sqlexpr(new SearchQueryInfo($u)), "true");
+            xassert_eqq($srch->main_term()->precise_sqlexpr(new SearchQueryInfo($u)), "true");
             xassert(!$srch->has_problem());
             xassert_eqq($srch->paper_ids(), $any);
         }
         // the limit counts every term in the search, not just one operator's
         $q = "(" . join(" OR ", array_fill(0, $n >> 1, "re:any")) . ")";
         $srch = new PaperSearch($u, "{$q} {$q} {$q}");
-        xassert_eqq($srch->main_term()->sqlexpr(new SearchQueryInfo($srch)), "true");
+        xassert_eqq($srch->main_term()->sqlexpr(new SearchQueryInfo($u)), "true");
         xassert_eqq($srch->paper_ids(), $any);
         // an abandoned prefilter is imprecise, so NOT must not negate it
         $srch = new PaperSearch($u, "NOT (" . join(" OR ", array_fill(0, $n + 1, "re:any")) . ")");
         xassert(!$srch->main_term()->is_sqlexpr_precise());
-        xassert_eqq($srch->main_term()->sqlexpr(new SearchQueryInfo($srch)), "true");
+        xassert_eqq($srch->main_term()->sqlexpr(new SearchQueryInfo($u)), "true");
         xassert_eqq($srch->paper_ids(), $none);
         // merged terms, such as paper IDs, count once
         $srch = new PaperSearch($u, join(" ", range(1, 5000)) . " re:any");
-        xassert_str_contains($srch->main_term()->sqlexpr(new SearchQueryInfo($srch)), "PaperReview");
+        xassert_str_contains($srch->main_term()->sqlexpr(new SearchQueryInfo($u)), "PaperReview");
         // saved searches count their expansions
         $before = $this->conf->setting_data("named_searches");
         $ns = [(object) ["name" => "xwide0", "q" => join(" ", array_fill(0, 20, "re:any")), "owner" => "chair"],
@@ -611,7 +611,7 @@ class Search_Tester {
         $this->conf->load_settings();
         try {
             $srch = new PaperSearch($u, "ss:xwide1");
-            xassert_eqq($srch->main_term()->sqlexpr(new SearchQueryInfo($srch)), "true");
+            xassert_eqq($srch->main_term()->sqlexpr(new SearchQueryInfo($u)), "true");
             xassert_eqq($srch->paper_ids(), $any);
         } finally {
             $this->conf->save_setting("named_searches", $before === null ? null : 1, $before);
@@ -1193,9 +1193,9 @@ class Search_Tester {
             $pc = $this->conf->checked_user_by_email("mgbaker@cs.stanford.edu");
             xassert(!$pc->is_track_manager());
             $pcs = new PaperSearch($pc, "has:\"Restricted SF\"");
-            xassert_eqq($pcs->main_term()->sqlexpr(new SearchQueryInfo($pcs)), "true");
+            xassert_eqq($pcs->main_term()->sqlexpr(new SearchQueryInfo($pc)), "true");
             $chs = new PaperSearch($chair, "has:\"Restricted SF\"");
-            xassert_str_contains($chs->main_term()->sqlexpr(new SearchQueryInfo($chs)), "PaperOption");
+            xassert_str_contains($chs->main_term()->sqlexpr(new SearchQueryInfo($chair)), "PaperOption");
         } finally {
             $sv = SettingValues::make_request($chair, ["has_sf" => 1, "sf/1/id" => $opt->id, "sf/1/delete" => 1]);
             $sv->execute();
@@ -1204,7 +1204,7 @@ class Search_Tester {
 
     /** @return list<string> */
     private function comment_tables(PaperSearch $srch) {
-        $sqi = new SearchQueryInfo($srch);
+        $sqi = new SearchQueryInfo($srch->user, SearchQueryInfo::CTX_REQUIRED);
         $qe = $srch->main_term();
         $qe->sqlexpr($sqi);
         $qe->precise_sqlexpr($sqi);

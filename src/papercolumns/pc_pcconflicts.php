@@ -10,7 +10,7 @@ class PCConflicts_PaperColumn extends PaperColumn {
         if (!$pl->user->can_view_some_conflicts()) {
             return false;
         }
-        $pl->qopts["allConflictType"] = 1;
+        $pl->sqi->want_allConflictType();
         return true;
     }
     function content_empty(PaperList $pl, PaperInfo $row) {

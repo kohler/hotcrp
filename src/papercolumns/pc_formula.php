@@ -41,7 +41,7 @@ class Formula_PaperColumn extends PaperColumn {
             return false;
         }
         $this->formula->prepare();
-        $this->formula->add_query_options($pl->qopts);
+        $this->formula->add_query_options($pl->sqi);
         if (($v = $this->view_option("format")) !== null
             && preg_match('/\A%?(\d*(?:\.\d*)[bdeEfFgGoxX])\z/', $v, $m)) {
             $this->real_format = "%{$m[1]}";

@@ -23,7 +23,7 @@ class Decision_PaperColumn extends PaperColumn {
             }
         }
         if ($pl->search->limit_term()->is_author()) {
-            $pl->qopts["timeAcceptNotified"] = true;
+            $pl->sqi->add_column("timeAcceptNotified");
         }
         return true;
     }

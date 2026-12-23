@@ -288,7 +288,7 @@ class Search_Page {
             if ($this->ssel->count()) {
                 $this->pl->set_selection($this->ssel);
             }
-            $this->pl->qopts["options"] = true; // get efficient access to `has(OPTION)`
+            $this->pl->sqi->want_options(); // get efficient access to `has(OPTION)`
             $pl_text = $this->pl->table_html();
             $this->prepare_display_options();
             unset($qreq->atab);

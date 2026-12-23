@@ -306,7 +306,10 @@ final class PaperList extends MessageSet {
     private $_score_sort;
 
     // columns access
-    public $qopts; // set by PaperColumn::prepare
+    /** @var SearchQueryInfo */
+    public $sqi; // used by PaperColumn::prepare
+    /** @deprecated */
+    public $qopts;
     /** @var int
      * @readonly */
     public $render_context = FieldRender::CFLIST;
@@ -373,11 +376,14 @@ final class PaperList extends MessageSet {
 
         $this->tagger = new Tagger($this->user);
 
-        $this->qopts = $this->search->simple_search_options();
-        if ($this->qopts === false) {
-            $this->qopts = ["paperId" => $this->search->paper_ids()];
+        $this->sqi = new SearchQueryInfo($this->user, SearchQueryInfo::CTX_ANY);
+        $qopts = $this->search->simple_search_options();
+        if ($qopts === false) {
+            $qopts = ["paperId" => $this->search->paper_ids()];
         }
-        $this->qopts["scores"] = [];
+        $qopts["scores"] = [];
+        $this->sqi->query_options = $qopts;
+        $this->qopts = &$this->sqi->query_options;
 
         $this->_report_id = $report;
         $this->parse_view($this->_list_columns(), ViewCommand::ORIGIN_REPORT);
@@ -1056,7 +1062,7 @@ final class PaperList extends MessageSet {
      * @suppress PhanAccessReadOnlyProperty */
     function unordered_rowset() {
         if ($this->_rowset === null) {
-            $this->_rowset = $this->conf->paper_set($this->qopts, $this->user);
+            $this->_rowset = $this->conf->paper_set($this->sqi->query_options, $this->user);
             $this->long_mode = count($this->_rowset) > 200;
         }
         return $this->_rowset;
@@ -1563,7 +1569,7 @@ final class PaperList extends MessageSet {
         // need tags for row coloring in HTML
         if (($context & FieldRender::CFHTML) !== 0
             && $this->user->can_view_tags(null)) {
-            $this->qopts["tags"] = true;
+            $this->sqi->want_tags();
         }
 
         // reset
