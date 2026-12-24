@@ -44,9 +44,7 @@ class BlockDoc_Batch {
         }
     }
 
-    /** Return the IDs of the requested documents, plus every filtered
-     * document derived from them. With `--same-content`, also include every
-     * document with the same content.
+    /** Return the IDs of the requested documents.
      * @return list<int> */
     function document_ids() {
         $dids = [];
@@ -77,44 +75,50 @@ class BlockDoc_Batch {
                 }
             }
         }
-        while (!empty($dids)) {
-            $known = array_keys($dids);
-            if ($this->same_content) {
-                $result = $this->conf->qe("select paperStorageId from PaperStorage
-                    where paperStorageId>1 and paperStorageId?A
-                    and (originalStorageId?a
-                         or sha1 in (select sha1 from PaperStorage where paperStorageId?a and sha1!=''))",
-                    $known, $known, $known);
-            } else {
-                $result = $this->conf->qe("select paperStorageId from PaperStorage
-                    where paperStorageId>1 and paperStorageId?A and originalStorageId?a",
-                    $known, $known);
-            }
-            $n = count($dids);
-            while (($row = $result->fetch_row())) {
-                $dids[(int) $row[0]] = true;
-            }
-            Dbl::free($result);
-            if (count($dids) === $n) {
-                break;
-            }
+        return array_keys($dids);
+    }
+
+    /** Return the IDs of the documents related to `$dids` that are not in
+     * `$known`. These are the filtered documents derived from `$dids`, plus,
+     * with `--same-content`, every document with the same content.
+     * @param list<int> $dids
+     * @param list<int> $known
+     * @return list<int> */
+    private function related_document_ids($dids, $known) {
+        $qf = "originalStorageId?a or paperStorageId in (select outDocId from FilteredDocument where inDocId?a)";
+        $qv = [$known, $dids, $dids];
+        if ($this->same_content) {
+            $qf .= " or sha1 in (select sha1 from PaperStorage where paperStorageId?a and sha1!='')";
+            $qv[] = $dids;
         }
-        $dids = array_keys($dids);
-        sort($dids);
-        return $dids;
+        $result = $this->conf->qe_apply("select paperStorageId from PaperStorage
+            where paperStorageId>1 and paperStorageId?A and ({$qf})", $qv);
+        $rdids = [];
+        while (($row = $result->fetch_row())) {
+            $rdids[] = (int) $row[0];
+        }
+        Dbl::free($result);
+        return $rdids;
     }
 
     /** @return int */
     function run() {
-        $dids = $this->document_ids();
-        if (empty($dids)) {
+        $next = $this->document_ids();
+        if (empty($next)) {
             fwrite(STDERR, "No documents\n");
             return 1;
         }
-        if ($this->unblock) {
-            $this->conf->qe("update PaperStorage set dflags=dflags&~? where paperStorageId?a", DocumentInfo::DF_BLOCKED, $dids);
-        } else {
-            $this->conf->qe("update PaperStorage set dflags=dflags|? where paperStorageId?a", DocumentInfo::DF_BLOCKED, $dids);
+        // Block each document before looking for its filtered documents. A
+        // blocked document gains no filtered documents, so none are missed.
+        $dids = [];
+        while (!empty($next)) {
+            if ($this->unblock) {
+                $this->conf->qe("update PaperStorage set dflags=dflags&~? where paperStorageId?a", DocumentInfo::DF_BLOCKED, $next);
+            } else {
+                $this->conf->qe("update PaperStorage set dflags=dflags|? where paperStorageId?a", DocumentInfo::DF_BLOCKED, $next);
+            }
+            array_push($dids, ...$next);
+            $next = $this->related_document_ids($next, $dids);
         }
         $verb = $this->unblock ? "unblocked" : "blocked";
         $result = $this->conf->qe("select " . $this->conf->document_query_fields() . " from PaperStorage where paperStorageId?a order by paperId, paperStorageId", $dids);

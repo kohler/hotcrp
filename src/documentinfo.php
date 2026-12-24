@@ -366,6 +366,8 @@ class DocumentInfo implements JsonSerializable {
         $doc->filters_applied = $this->filters_applied ?? [];
         $doc->filters_applied[] = $ff;
         $doc->inactive = 1; // filtered documents are always inactive
+        // a filtered document of a blocked document is blocked
+        $doc->dflags = $this->stored_dflags() & self::DF_BLOCKED;
         return $doc;
     }
 
@@ -720,13 +722,17 @@ class DocumentInfo implements JsonSerializable {
      * this is a copy from `with_override_blocked()`.
      * @return bool */
     function is_blocked() {
-        if (($this->_diflags & self::DIF_OVERRIDE_BLOCKED) !== 0) {
-            return false;
-        }
+        return ($this->_diflags & self::DIF_OVERRIDE_BLOCKED) === 0
+            && ($this->stored_dflags() & self::DF_BLOCKED) !== 0;
+    }
+
+    /** Return `dflags`, loading it first if this is a stub.
+     * @return int */
+    private function stored_dflags() {
         if (($this->_diflags & (self::DIF_STUB | self::DIF_STUB_DFLAGS)) === self::DIF_STUB) {
             self::prefetch_dflags([$this]);
         }
-        return ($this->dflags & self::DF_BLOCKED) !== 0;
+        return $this->dflags;
     }
 
     /** Load `dflags` for any stub documents in `$docs`.
@@ -1098,7 +1104,23 @@ class DocumentInfo implements JsonSerializable {
                 return null;
             }
         } else {
-            $result = $this->conf->qe_apply("insert into PaperStorage set " . join("=?, ", array_keys($upd)) . "=?", array_values($upd));
+            if ($this->originalStorageId > 0 && $this->conf->sversion >= 337) {
+                // Insert a filtered document only if its original exists and
+                // is not blocked. The locking read orders this insertion
+                // with respect to a concurrent block of the original.
+                $qv = array_values($upd);
+                array_push($qv, $this->originalStorageId, self::DF_BLOCKED);
+                $result = $this->conf->qe_apply("insert into PaperStorage (" . join(", ", array_keys($upd)) . ")"
+                    . " select " . join(", ", array_fill(0, count($upd), "?"))
+                    . " from PaperStorage where paperStorageId=? and (dflags&?)=0 lock in share mode", $qv);
+                if (!Dbl::is_error($result) && $result->affected_rows === 0) {
+                    Dbl::free($result);
+                    $this->message_set()->error_at(".blocked", "<0>Document unavailable");
+                    return false;
+                }
+            } else {
+                $result = $this->conf->qe_apply("insert into PaperStorage set " . join("=?, ", array_keys($upd)) . "=?", array_values($upd));
+            }
             if ($result->affected_rows) {
                 $this->paperStorageId = (int) $result->insert_id;
                 $this->_diflags |= self::DIF_WAS_INSERTED;
@@ -1581,7 +1603,9 @@ class DocumentInfo implements JsonSerializable {
         if (!$ok) {
             $this->delete_inserted_record();
             $this->message_set()->prepend_item(MessageItem::error("<0>Document not saved"));
-            error_log("Error saving document " . $this->export_filename() . ", hash " . $this->text_hash() . ": " . $this->_ms->full_feedback_text());
+            if (!$this->_ms->has_error_at(".blocked")) {
+                error_log("Error saving document " . $this->export_filename() . ", hash " . $this->text_hash() . ": " . $this->_ms->full_feedback_text());
+            }
             return false;
         }
 

@@ -287,4 +287,94 @@ class BlockedDocuments_Tester {
         $this->run_blockdoc(["d" => [(string) $did], "unblock" => false]);
         xassert_eqq(Dbl::fetch_ivalue($this->conf->dblink, "select count(*) from PaperStorage where (dflags&?)!=0", DocumentInfo::DF_BLOCKED), 0);
     }
+
+    /** @return list<int> */
+    private function blocked_ids() {
+        $ids = Dbl::fetch_first_columns($this->conf->dblink, "select paperStorageId from PaperStorage where (dflags&?)!=0 order by paperStorageId", DocumentInfo::DF_BLOCKED);
+        return array_map("intval", $ids);
+    }
+
+    /** @param int $did
+     * @return list<int> */
+    private function filtered_ids($did) {
+        $ids = Dbl::fetch_first_columns($this->conf->dblink, "select paperStorageId from PaperStorage where originalStorageId=? order by paperStorageId", $did);
+        return array_map("intval", $ids);
+    }
+
+    function test_block_filtered_documents() {
+        $ff = new FileFilter;
+        $ff->id = 1;
+        $ff->name = "testfilter";
+        $doc = $this->conf->checked_paper_by_id(6)->document(DTYPE_SUBMISSION, 0, true);
+        $did = $doc->paperStorageId;
+        xassert(!$doc->is_blocked());
+
+        // filtered documents can be stored while their original is unblocked
+        $fdoc1 = $doc->make_filtered($ff)->set_simple_content("%PDF-1.4\nfiltered 1\n")->analyze_content();
+        xassert(!$fdoc1->is_blocked());
+        xassert($fdoc1->save());
+        xassert_eqq($fdoc1->originalStorageId, $did);
+        xassert_eqq($fdoc1->content(), "%PDF-1.4\nfiltered 1\n");
+
+        // a filtered document of a filtered document
+        $fdoc2 = $fdoc1->make_filtered($ff)->set_simple_content("%PDF-1.4\nfiltered 2\n")->analyze_content();
+        xassert($fdoc2->save());
+
+        // a document recorded as filter output
+        $fdoc3 = DocumentInfo::make_content($this->conf, "%PDF-1.4\nfiltered 3\n", "application/pdf")
+            ->set_paper_id(6)
+            ->set_document_type(DTYPE_SUBMISSION)
+            ->set_prefer_inactive();
+        xassert($fdoc3->save());
+        $this->conf->qe("insert into FilteredDocument set inDocId=?, filterType=?, outDocId=?, createdAt=?", $did, 2, $fdoc3->paperStorageId, Conf::$now);
+
+        // filtered documents made, but not stored, before the block
+        $rdoc1 = $doc->make_filtered($ff)->set_simple_content("%PDF-1.4\nfiltered 4\n")->analyze_content();
+        $rdoc2 = $fdoc1->make_filtered($ff)->set_simple_content("%PDF-1.4\nfiltered 5\n")->analyze_content();
+        $filtered_ids = $this->filtered_ids($did);
+
+        // blocking a document blocks all filtered documents derived from it
+        $this->run_blockdoc(["d" => [(string) $did]]);
+        $blocked_ids = $this->blocked_ids();
+        foreach ([$did, $fdoc1->paperStorageId, $fdoc2->paperStorageId, $fdoc3->paperStorageId] as $id) {
+            xassert_in_eqq($id, $blocked_ids);
+        }
+        xassert_eqq($this->conf->checked_paper_by_id(6)->document(DTYPE_SUBMISSION, $fdoc2->paperStorageId, true)->content(), false);
+
+        // filtered documents of a blocked document cannot be stored
+        xassert(!$rdoc1->is_blocked());
+        xassert(!$rdoc1->save());
+        xassert($rdoc1->paperStorageId <= 0);
+        xassert(!$rdoc2->save());
+        xassert($rdoc2->paperStorageId <= 0);
+        xassert_eqq($this->filtered_ids($did), $filtered_ids);
+        xassert_eqq($this->filtered_ids($fdoc1->paperStorageId), [$fdoc2->paperStorageId]);
+        xassert_eqq($this->blocked_ids(), $blocked_ids);
+
+        // filtered documents made from a blocked document are blocked
+        $prow = $this->conf->checked_paper_by_id(6);
+        $bdoc = $prow->document(DTYPE_SUBMISSION, 0, true);
+        xassert($bdoc->is_blocked());
+        foreach ([$bdoc, $bdoc->with_override_blocked(), $prow->document(DTYPE_SUBMISSION)] as $xdoc) {
+            $bfdoc = $xdoc->make_filtered($ff)->set_simple_content("%PDF-1.4\nfiltered 6\n");
+            xassert($bfdoc->is_blocked());
+            xassert_eqq($bfdoc->content(), false);
+            xassert(!$bfdoc->save());
+            xassert($bfdoc->paperStorageId <= 0);
+        }
+        xassert_eqq($this->filtered_ids($did), $filtered_ids);
+
+        // unblocking the document unblocks its filtered documents and allows
+        // new ones
+        $this->run_blockdoc(["d" => [(string) $did], "unblock" => false]);
+        xassert_eqq($this->blocked_ids(), []);
+        $doc = $this->conf->checked_paper_by_id(6)->document(DTYPE_SUBMISSION, 0, true);
+        $fdoc4 = $doc->make_filtered($ff)->set_simple_content("%PDF-1.4\nfiltered 4\n")->analyze_content();
+        xassert($fdoc4->save());
+        xassert_eqq($fdoc4->content(), "%PDF-1.4\nfiltered 4\n");
+        $filtered_ids[] = $fdoc4->paperStorageId;
+        xassert_eqq($this->filtered_ids($did), $filtered_ids);
+
+        $this->conf->qe("delete from FilteredDocument where inDocId=?", $did);
+    }
 }
