@@ -105,22 +105,6 @@ still limited by that chair’s rights.
   other reactions.
 * scope reaction:admin: Also allows clearing all ratings on a review.
 
-* scope user:read: Read users and accounts, such as the PC list.
-* scope user:write: Read users, and modify the caller’s own account, such as
-  accepting clickthrough agreements.
-* scope user:admin: Also allows disabling and enabling accounts, sending
-  account information, and the `disable_users` parameter.
-
-* scope other:read: Read everything not covered by another family: search
-  metadata, the meeting tracker, notifications, and session state.
-* scope other:write: Read and modify everything not covered by another family.
-* scope other:admin: Also allows changing other users’ named searches and
-  formulas.
-
-* scope settings:read: Read site settings.
-* scope settings:admin: Also allows modifying site settings, including adding
-  topics with the `add_topics` parameter.
-
 * scope paper:read: Read submissions, documents, reviews, tags, comments,
   preferences, and reactions. Equivalent to `submission:read review:read
   tag:read comment:read preference:read reaction:read`.
@@ -130,14 +114,31 @@ still limited by that chair’s rights.
   comment:admin preference:admin reaction:admin`. Also allows deleting
   submissions.
 
+* scope user:read: Read users and accounts, such as the PC list.
+* scope user:write: Read users, and modify the caller’s own account, such as
+  accepting clickthrough agreements.
+* scope user:admin: Also allows disabling and enabling accounts, sending
+  account information, and the `disable_users` parameter.
+
+* scope settings:read: Read site settings.
+* scope settings:admin: Also allows modifying site settings, including adding
+  topics with the `add_topics` parameter.
+
+* scope other:read: Read everything not covered by another family: search
+  metadata, the meeting tracker, notifications, and session state.
+* scope other:write: Read and modify everything not covered by another family.
+* scope other:admin: Also allows changing other users’ named searches and
+  formulas.
+
+* scope actas: Act as other users with the `actas` parameter, which applies the
+  token’s other scopes as that user. Requires site administrator privilege.
+  Included only in `admin` and `all`.
+
 * scope read: Read access across every family, including settings.
 * scope write: Read and write access across every family. Does not include
   any `admin`-level permission.
 * scope admin: Equivalent to `all`.
 * scope all: Every permission, including `actas`.
 
-* scope actas: Act as other users with the `actas` parameter, which applies the
-  token’s other scopes as that user. Requires site administrator privilege.
-  Included only in `admin` and `all`.
 * scope none: No API access. Useful with `openid` when an application only
   needs to identify the user.
