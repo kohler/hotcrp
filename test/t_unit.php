@@ -1714,6 +1714,30 @@ class Unit_Tester {
         $dblink->close();
     }
 
+    function test_contactdb_is_not_conference() {
+        $dbname = function ($opt) {
+            $conf = new Conf($opt + [
+                "multiconference" => true, "dbUser" => "u", "dbPassword" => "p",
+                "contactdbDsn" => "mysql://u:p@localhost/shared_cdb"
+            ], false);
+            xassert_eqq($conf->dbparams === null, $conf->dbname === null);
+            return $conf->dbname;
+        };
+        xassert_eqq($dbname(["confid" => "shared_cdb"]), null);
+        xassert_eqq($dbname(["confid" => "Shared_CDB"]), null);
+        // the check applies to the database name, not the conference ID
+        $tmpl = "shared_\${confid}";
+        xassert_eqq($dbname(["confid" => "cdb", "dbName" => $tmpl]), null);
+        xassert_eqq($dbname(["confid" => "cdb", "dsn" => "mysql://u:p@localhost/{$tmpl}"]), null);
+        xassert_eqq($dbname(["confid" => "shared_cdb", "dbName" => $tmpl]), "shared_shared_cdb");
+        // similar names are allowed
+        foreach (["someconf", "cdb", "_cdb", "shared_cdb2", "xshared_cdb", "localhost"] as $confid) {
+            xassert_eqq($dbname(["confid" => $confid]), $confid);
+        }
+        // no contact database, no restriction
+        xassert_eqq($dbname(["confid" => "shared_cdb", "contactdbDsn" => null]), "shared_cdb");
+    }
+
     function test_session_list_decode_limit() {
         // DECODE_LIMIT bounds the total, however the IDs are spelled
         $lim = SessionList::DECODE_LIMIT;

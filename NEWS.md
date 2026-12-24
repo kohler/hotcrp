@@ -20,6 +20,9 @@ HotCRP NEWS
 
     * API token scope levels were adjusted (see below).
 
+    * In contactdb deployments, HotCRP refuses databases with the same name as
+      the contactdb.
+
 * API token scopes
 
     * Adds the `user` permission family (`user:read`, `user:write`,

@@ -297,8 +297,18 @@ class Conf {
     function __construct($options, $connect) {
         global $Opt;
         $this->opt = $options ?? $Opt ?? [];
-        // unpack dsn, connect to database, load current settings
-        if (($this->dbparams = Dbl::parse_connection_params($this->opt))) {
+        // unpack dsn; reject contactdb database name
+        $cp = Dbl::parse_connection_params($this->opt);
+        if ($cp
+            && ($dsn = $this->opt["contactdbDsn"] ?? null)
+            && strlen($dsn) > strlen($cp->name)
+            && $dsn[-strlen($cp->name) - 1] === "/"
+            && substr_compare($dsn, $cp->name, -strlen($cp->name), null, true) === 0) {
+            $cp = null;
+        }
+        // connect to database, load current settings
+        if ($cp) {
+            $this->dbparams = $cp;
             $this->dblink = $connect ? $this->dbparams->connect() : null;
             $this->dbname = $this->dbparams->name;
             $this->session_key = "@{$this->dbname}";
