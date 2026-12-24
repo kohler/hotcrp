@@ -40,7 +40,7 @@ class SearchCompilerOperator {
 
     /** @param SearchExpr $sa
      * @param int $pos
-     * @param ?SearchCompilerOperator */
+     * @param ?SearchCompilerOperator $parent */
     function __construct($sa, $pos, $parent) {
         $this->kwpos1 = $sa->kwpos1;
         $this->pos2 = $sa->pos2;
@@ -781,19 +781,19 @@ class PaperSearch extends MessageSet {
                 // push the operator, then its children in reverse order
                 $scope->opstack = new SearchCompilerOperator($sa, count($scope->out), $scope->opstack);
                 $scope->stack[] = $scope->opstack;
-                for ($i = count($sa->child) - 1; $i >= 0; --$i) {
-                    $scope->stack[] = $sa->child[$i];
+                foreach (array_reverse($sa->child) as $ch) {
+                    $scope->stack[] = $ch;
                 }
                 $sa->child = null;  // enable GC of the SearchExpr children
                 continue;
             } else if ($sa->kword === null && $sa->text === "") {
                 $st = new True_SearchTerm;
-            } else if ($sa->child !== null
+            } else if (($ch = $sa->child[0] ?? null)
                        && ($kwdef = $this->conf->search_keyword($sa->kword, $this->user))
                        && !($kwdef->allow_parens ?? false)) {
                 // Search like `ti:(foo OR bar)` adds a default keyword
                 $this->_warn_keyword_group_tail($sa, $str);
-                $st = $this->_compile_expression($sa->child[0], $str, new SearchScope($sa, $scope->depth + 1));
+                $st = $this->_compile_expression($ch, $str, new SearchScope($sa, $scope->depth + 1));
             } else {
                 if ($sa->child !== null) {
                     $this->_warn_keyword_group_tail($sa, $str);
@@ -897,11 +897,11 @@ class PaperSearch extends MessageSet {
         if ($sa->kword === null && $sa->text === "") {
             return "";
         }
-        if ($sa->child !== null
+        if (($ch = $sa->child[0] ?? null)
             && ($kwdef = $conf->search_keyword($sa->kword))
             && !($kwdef->allow_parens ?? false)) {
             // Search like `ti:(foo OR bar)` adds a default keyword; recanonicalize
-            $s = self::_canonicalize_atom($sa->child[0], $type, "n", $conf, $depth + 1);
+            $s = self::_canonicalize_atom($ch, $type, "n", $conf, $depth + 1);
             if (!str_starts_with($s, "(")) {
                 $s = "({$s})";
             }

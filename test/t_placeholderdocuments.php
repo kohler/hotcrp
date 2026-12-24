@@ -110,6 +110,7 @@ class PlaceholderDocuments_Tester {
     /** @return array{string,int,?string} */
     private function storage_row($docid) {
         $row = $this->conf->fetch_first_row("select sha1, size, crc32 from PaperStorage where paperStorageId=?", $docid);
+        '@phan-var-force list<?string> $row';
         return [$row[0], (int) $row[1], $row[2]];
     }
 
@@ -171,6 +172,7 @@ class PlaceholderDocuments_Tester {
         xassert($doc->ensure_content());
         xassert(!$doc->is_placeholder());
         $row = $this->conf->fetch_first_row("select inactive, timeReferenced, paperId, size from PaperStorage where paperStorageId=?", $docid);
+        '@phan-var-force list<?string> $row';
         xassert_eqq((int) $row[0], 1);
         xassert_eqq((int) $row[1], 12345);
         xassert_eqq((int) $row[2], self::PID);
@@ -360,7 +362,7 @@ class PlaceholderDocuments_Tester {
 
     function test_primary_document_placeholder() {
         $sub = null;
-        foreach (json_decode(file_get_contents(SiteLoader::find("etc/intrinsicoptions.json"))) as $oj) {
+        foreach (json_decode(file_get_contents(SiteLoader::resolve("etc/intrinsicoptions.json"))) as $oj) {
             if ($oj->id === DTYPE_SUBMISSION)
                 $sub = $oj;
         }

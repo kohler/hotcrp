@@ -69,8 +69,7 @@ class TagSearchMatcher {
         return $this->_errors ?? [];
     }
 
-    /** @param string $tag
-     * @param bool $allow_star_any */
+    /** @param string $tag */
     function add_check_tag($tag) {
         $xtag = $tag;
         $twiddle = strpos($xtag, "~");

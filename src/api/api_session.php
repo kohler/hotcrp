@@ -82,7 +82,7 @@ class Session_API {
     }
 
     /** @param Qrequest $qreq
-     * @return array{ok:bool,sessioninfo:array} */
+     * @return array{ok:bool,sessioninfo:array}|JsonResult */
     static function setsession(Contact $user, $qreq) {
         // NB This is for POSTs; CSRF token required. Since empty users are
         // allowed, the endpoint is auth: false: we check the token explicitly.

@@ -10,7 +10,7 @@ class GetReviewBase_ListAction extends ListAction {
         $this->isform = $isform;
         $this->iszip = $iszip;
     }
-    /** @param list<array{string,string,?int}> $texts
+    /** @param list<array{int|string,string,?int}> $texts
      * @param MessageSet $ms */
     protected function finish(Contact $user, $texts, $ms) {
         if (empty($texts)) {

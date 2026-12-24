@@ -442,6 +442,7 @@ class FormulaParser {
         $len = strlen($t);
         $completeness = 0;
         if (($had_revexists = $e0 instanceof ReviewStatus_Fexpr)) {
+            '@phan-var-force ReviewStatus_Fexpr $e0';
             $completeness = $e0->status;
             $e0 = null;
         }

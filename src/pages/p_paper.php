@@ -334,7 +334,6 @@ class Paper_Page {
         $this->pt->set_edit_status($this->ps, $this->useRequest);
     }
 
-    /** @param int $capuid */
     private function print_capability_user_message() {
         if (($u = $this->user->reviewer_capability_user($this->prow))) {
             $m = $this->conf->_("<0>You’re accessing this {submission} using a special link for reviewer {reviewer}",

@@ -72,6 +72,8 @@ class Tag_Fexpr extends Fexpr {
         } finally {
             $ti->recursion = false;
         }
+        '@phan-var-force SearchTerm $st';
+        '@phan-var-force Fexpr $vfe';
 
         if ($st->get_float("circular_reference")) {
             $ff->parser->lerror_circular($ff->pos1, $ff->pos2, "<0>Automatic tag #{} refers to itself", $ti->tag);

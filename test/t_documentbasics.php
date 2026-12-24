@@ -849,7 +849,7 @@ class DocumentBasics_Tester {
 
         try {
             $prefix = $conf->download_prefix;
-            $parse = function ($req) use ($user) {
+            $parse = /** @return array */ function ($req) use ($user) {
                 $dr = new DocumentRequest(is_string($req) ? ["doc" => $req] : $req, $user);
                 return $dr->has_error() ? null : $dr->jsonSerialize();
             };

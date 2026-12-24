@@ -33,8 +33,9 @@ final class FormulaTypechecker {
     function __construct(Formula $formula) {
         $this->formula = $formula;
     }
-    function fexpr_lerror(Fexpr $expr, ...$args) {
-        $this->formula->fexpr_lerror($expr, ...$args);
+    /** @param string $message */
+    function fexpr_lerror(Fexpr $expr, $message) {
+        $this->formula->fexpr_lerror($expr, $message);
     }
 }
 
@@ -1622,7 +1623,7 @@ class FormulaCompiler {
     }
 
     /** @param string $lvar_prefix
-     * @return array{string,bool} */
+     * @return string */
     function define_lvar($lvar_prefix, $expr) {
         $lvar = "{$lvar_prefix}__{$this->_lprefix}";
         if ($this->defined[$lvar] ?? false) {
@@ -2297,7 +2298,7 @@ final class Formula implements JsonSerializable {
      * @param string $message
      * @param mixed ...$args */
     function lcerror_at($field, $pos1, $pos2, $context, $message, ...$args) {
-        assert($context);
+        assert($context !== null);
         // `lerrors` is a bare list, so format now rather than at display
         if (!empty($args)) {
             $message = $this->conf->_($message, ...$args);

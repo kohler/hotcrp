@@ -535,6 +535,7 @@ class CommentInfo {
     static function group_by_identity($crows, Contact $viewer, $separateColors) {
         $known_cids = $pseudonyms = [];
         '@phan-var array<int,int> $known_cids';
+        '@phan-var array<string,int> $pseudonyms';
         $result = [];
         '@phan-var list<array{CommentInfo,int,string}> $result';
         foreach ($crows as $cr) {

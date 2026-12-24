@@ -3567,6 +3567,7 @@ Phil Porras.");
         $test_mode = Navigation::$test_mode;
         try {
             foreach ([null, $this->u_chair] as $main) {
+                /** @phan-suppress-next-line PhanAccessReadOnlyProperty */
                 Contact::$main_user = $main;
                 foreach ([$this->u_estrin, $this->u_chair] as $u) {
                     $qreq = TestQreq::get_page("paper", ["p" => 1])->set_user($u);
@@ -3577,6 +3578,7 @@ Phil Porras.");
                 }
             }
         } finally {
+            /** @phan-suppress-next-line PhanAccessReadOnlyProperty */
             Contact::$main_user = $saved;
         }
     }

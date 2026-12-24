@@ -958,6 +958,7 @@ class MessageSet {
         } else if ($field === null) {
             return false;
         }
+        /** @phan-suppress-next-line PhanParamSuspiciousOrder */
         if (strpos("/:", $filter[$filterlen - 2]) !== false) {
             $wantlen = max(min(strlen($field), $filterlen - 1), $filterlen - 2);
         } else {

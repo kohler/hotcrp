@@ -520,7 +520,7 @@ abstract class Op_SearchTerm extends SearchTerm {
         return false;
     }
     /** @return SearchTerm */
-    abstract protected function op_finish();
+    abstract function op_finish();
     /** @param ?bool $any */
     protected function op_finish_combine($any) {
         if (empty($this->child)) {
@@ -564,6 +564,7 @@ abstract class Op_SearchTerm extends SearchTerm {
     function visit($visitor) {
         $x = [];
         if (!($visitor instanceof SearchVisitor)
+            /** @phan-suppress-next-line PhanNonClassMethodCall */
             || $visitor->visit_children($this)) {
             foreach ($this->child as $ch) {
                 $x[] = $ch->visit($visitor);
@@ -696,6 +697,7 @@ class And_SearchTerm extends Op_SearchTerm {
             return $this;
         }
         $this->op_append_floats($term, $context);
+        /** @phan-suppress-next-line PhanUndeclaredProperty */
         foreach ($term->type === $this->type ? $term->child : [$term] as $qv) {
             if ($qv instanceof False_SearchTerm) {
                 $this->short_circuit = false;
@@ -831,6 +833,7 @@ class Or_SearchTerm extends Op_SearchTerm {
             return $this;
         }
         $this->op_append_floats($term, $context);
+        /** @phan-suppress-next-line PhanUndeclaredProperty */
         foreach ($term->type === $this->type ? $term->child : [$term] as $qv) {
             if ($qv instanceof True_SearchTerm) {
                 $this->short_circuit = true;
@@ -939,6 +942,7 @@ class Xor_SearchTerm extends Op_SearchTerm {
             return $this;
         }
         $this->op_append_floats($term, $context);
+        /** @phan-suppress-next-line PhanUndeclaredProperty */
         foreach ($term->type === $this->type ? $term->child : [$term] as $qv) {
             if ($qv instanceof False_SearchTerm) {
                 // skip
@@ -1131,6 +1135,7 @@ class Then_SearchTerm extends Op_SearchTerm {
         // Only visit non-highlight terms
         $x = [];
         if (!($visitor instanceof SearchVisitor)
+            /** @phan-suppress-next-line PhanNonClassMethodCall */
             || $visitor->visit_children($this)) {
             for ($i = 0; $i !== $this->nthen; ++$i) {
                 $x[] = $this->child[$i]->visit($visitor);
@@ -1138,6 +1143,7 @@ class Then_SearchTerm extends Op_SearchTerm {
         }
         if ($this->nthen !== count($this->child)
             && $visitor instanceof SearchVisitor
+            /** @phan-suppress-next-line PhanNonClassMethodCall */
             && $visitor->visit_highlights($this)) {
             for ($i = $this->nthen; $i !== count($this->child); ++$i) {
                 $x[] = $this->child[$i]->visit($visitor);

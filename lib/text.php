@@ -45,6 +45,7 @@ class TextPregexes {
     function __construct($raw, $utf8, $value = null, $alone = false) {
         $this->preg_raw = $raw;
         $this->preg_utf8 = $utf8;
+        /** @phan-suppress-next-line PhanDeprecatedProperty */
         $this->value = $value;
         $this->_alone = $alone;
     }
@@ -633,7 +634,6 @@ class Text {
     }
 
     /** @param string $pattern
-     * @param bool $utf8
      * @param string $head lookbehind the first literal must satisfy
      * @param string $reject character specification (interpolated into []) a wildcard must reject
      * @param string $tail lookahead the final literal must satisfy (word boundary)
@@ -760,6 +760,7 @@ class Text {
                 return $a[0] <=> $b[0] ? : $b[1] <=> $a[1];
             });
             $out = [];
+            '@phan-var list<array{int,int}> $out';
             foreach ($spans as $sp) {
                 $last = count($out) - 1;
                 if ($last >= 0 && $sp[0] < $out[$last][1]) {

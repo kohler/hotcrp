@@ -1745,7 +1745,7 @@ class Tagger {
         }
         if (!preg_match('/\A(|~|~~|[1-9][0-9]*~)(' . TAG_REGEX_NOTWIDDLE . ')(|[#=](?:-?\d+(?:\.\d*)?|-?\.\d+|))\z/', $tag, $m)) {
             if (preg_match('/\A([-a-zA-Z0-9?!@*_:.\/\#=~]+)[\s,]+\S+/', $tag, $m)
-                && $this->check($m[1], $flags)) {
+                && $this->check_syntax($m[1], $flags)) {
                 return $this->set_error_code(self::EMULTIPLE, $tag);
             }
             return $this->set_error_code(self::EINVAL, $tag);
@@ -1815,7 +1815,7 @@ class Tagger {
         $tlist = [];
         foreach ($x as $v) {
             if (is_string($v)) {
-                if (($tv = $this->check($v, $flags)) === false) {
+                if (($tv = $this->check_syntax($v, $flags)) === false) {
                     continue;
                 }
                 $tx = self::unpack($tv);
@@ -1824,7 +1824,7 @@ class Tagger {
             } else if (is_object($v)
                        && isset($v->tag)
                        && is_string($v->tag)) {
-                if (($t = $this->check($v->tag, $flags | self::NOVALUE)) === false) {
+                if (($t = $this->check_syntax($v->tag, $flags | self::NOVALUE)) === false) {
                     continue;
                 }
                 $tx = [$t, 0.0];

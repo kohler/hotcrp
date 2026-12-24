@@ -77,6 +77,7 @@ class PaperTable_Tester {
         } finally {
             $fmt->remove_overrides();
         }
+        '@phan-var-force string $html';
         // paper page sidebar: caption is HTML, selector label is text
         xassert_str_contains($html, '>Advocate &amp; champion</');
         xassert_str_contains($html, 'aria-label="Advocate &amp; champion"');
@@ -105,6 +106,7 @@ class PaperTable_Tester {
             $conf->save_refresh_setting("tag_vote", null);
             $conf->save_refresh_setting("tag_approval", null);
         }
+        '@phan-var-force string $html';
         // voting tag sections are numbered, since tags can contain `-` and `:`
         xassert_str_contains($html, '<div id="s-tag-1" class="s-ps s-ps-tag');
         xassert_str_contains($html, 'aria-labelledby="s-tag-1:label"');

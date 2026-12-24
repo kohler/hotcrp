@@ -58,7 +58,7 @@ class FormulaGraphAxis implements JsonSerializable {
     public $format_detail;
     /** @var bool */
     public $only_bool;
-    /** @var array */
+    /** @var array<int|string,mixed> */
     public $seen = [];
 
     /** @param string $orientation
@@ -95,7 +95,7 @@ class FormulaGraphAxis implements JsonSerializable {
         $conf->prefetch_users_by_id(array_keys($this->seen));
         $us = [];
         foreach (array_keys($this->seen) as $uid) {
-            if (($u = $conf->user_by_id($uid, Contact::SLICE_MINIMAL)))
+            if (($u = $conf->user_by_id($uid, USER_SLICE)))
                 $us[] = $u;
         }
         usort($us, $conf->user_comparator());
@@ -187,7 +187,7 @@ class FormulaGraphAxis implements JsonSerializable {
         }
     }
 
-    /** @param list<Order_GraphData> */
+    /** @param list<Order_GraphData> $order */
     function apply_order($order) {
         // arrange order first by order value, then by current position
         $xmap = [];
@@ -252,7 +252,7 @@ class FormulaGraphAxis implements JsonSerializable {
 }
 
 class FormulaGraphTick implements JsonSerializable {
-    /** @var int|string */
+    /** @var int|string|bool */
     public $value;
     /** @var string */
     public $text;
@@ -261,7 +261,7 @@ class FormulaGraphTick implements JsonSerializable {
     /** @var ?string */
     public $search;
 
-    /** @param int|string $value
+    /** @param int|string|bool $value
      * @param string $text */
     function __construct($value, $text) {
         $this->value = $value;
@@ -304,7 +304,7 @@ class Scatter_GraphData implements JsonSerializable {
 }
 
 class BarElement_GraphData {
-    /** @var int|float|bool */
+    /** @var int|float|bool|string */
     public $x;
     /** @var list<int|float|bool> */
     public $ys;
@@ -315,7 +315,7 @@ class BarElement_GraphData {
     /** @var int */
     public $sx;
 
-    /** @param int|float|bool $x
+    /** @param int|float|bool|string $x
      * @param list<int|float|bool> $ys
      * @param int|string $id
      * @param ?string $style
@@ -552,6 +552,7 @@ class FormulaGraph extends MessageSet {
         if (trim((string) $gtype) !== "") {
             $gtx = self::graph_type_prefix($gtype);
             if ($gtx && $gtx[1] === $gtype) {
+                /** @phan-suppress-next-line PhanAccessReadOnlyProperty */
                 $this->gtype = $gtx[0];
             } else {
                 $this->error_at("gtype", "<0>Graph type not found");
@@ -566,6 +567,7 @@ class FormulaGraph extends MessageSet {
         assert(!$this->_prepared);
         if (($gtx = self::graph_type_prefix($fy))) {
             if ($this->gtype === 0 || $this->gtype === $gtx[0]) {
+                /** @phan-suppress-next-line PhanAccessReadOnlyProperty */
                 $this->gtype = $gtx[0];
             } else {
                 $this->warning_at("gtype", "<0>Graph type and inferred Y-axis graph type disagree");
@@ -739,6 +741,7 @@ class FormulaGraph extends MessageSet {
         $this->_index_type = 0;
 
         // prepare graph type
+        /** @phan-suppress-next-line PhanAccessReadOnlyProperty */
         $this->gtype = $this->gtype ? : self::GT_SCATTER;
 
         // prepare X-axis formulas
@@ -821,6 +824,7 @@ class FormulaGraph extends MessageSet {
 
         // mark blank if error
         if ($this->has_error()) {
+            /** @phan-suppress-next-line PhanAccessReadOnlyProperty */
             $this->gtype = self::GT_BLANK;
             $this->fx = $this->fxs[0];
             $this->_fx_combine = false;

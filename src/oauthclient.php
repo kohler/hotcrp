@@ -260,7 +260,6 @@ class OAuthClient {
      * For metadata-document clients, this is that metadata document’s host;
      * for other clients, it’s taken from the first redirect_uri. Localhost
      * spellings are normalized to `localhost`.
-     * @param ?string $redirect_uri
      * @return ?string */
     function identity_host(?TokenInfo $tok = null) {
         if ($this->client_document) {

@@ -280,6 +280,7 @@ class CreateDB_Batch {
         fwrite(STDOUT, $prompt);
         // restore echo if interrupted
         $pcntl = function_exists("pcntl_signal") && function_exists("pcntl_async_signals");
+        $async = false;
         if ($pcntl) {
             $async = pcntl_async_signals(true);
             pcntl_signal(SIGINT, function () {

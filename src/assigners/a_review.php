@@ -424,7 +424,7 @@ class Review_Assigner extends Assigner {
             }, $this->item->existed() ? 0 : 1);
         }
         if ($this->rtype
-            && ($this->item->post("_rflags") & ReviewInfo::RF_LIVE) === 0) {
+            && ($this->item->post_i("_rflags") & ReviewInfo::RF_LIVE) === 0) {
             $extra["ghost"] = true;
         }
         $reviewId = $aset->user->assign_review($this->pid, $this->contact, $this->rtype, $extra);

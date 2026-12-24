@@ -383,6 +383,7 @@ final class PaperList extends MessageSet {
         }
         $qopts["scores"] = [];
         $this->sqi->query_options = $qopts;
+        /** @phan-suppress-next-line PhanDeprecatedProperty */
         $this->qopts = &$this->sqi->query_options;
 
         $this->_report_id = $report;

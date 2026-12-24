@@ -35,7 +35,7 @@ class SearchWord {
         return $sw;
     }
 
-    /** @param string $word
+    /** @param string $qword
      * @return SearchWord */
     static function make_maybe_quoted($qword) {
         $sw = new SearchWord;

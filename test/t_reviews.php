@@ -3725,7 +3725,7 @@ But, in a larger sense, we can not dedicate -- we can not consecrate -- we can n
         // clean up
         xassert($rrow->delete($this->u_chair));
         $sv = SettingValues::make_request($this->u_chair, [
-            "has_rf" => 1, "rf/1/id" => "t09", "rf/1/delete" => true
+            "has_rf" => 1, "rf/1/id" => "t09", "rf/1/delete" => 1
         ]);
         xassert($sv->execute());
         $conf->save_refresh_setting("rev_open", $rev_open);

@@ -94,7 +94,7 @@ class Preferences_Tester {
 
         $allrevpref = function ($scope) use ($conf) {
             $u = clone $this->u_chair; $u->set_scope($scope);
-            $la = new GetAllRevpref_ListAction($conf, (object) ["name" => "get/allrevpref"]);
+            $la = new GetAllRevpref_ListAction;
             return $la->run($u, TestQreq::get(), new SearchSelection([1]))->unparse();
         };
         $revpref = function ($scope) use ($conf, $mgbaker) {

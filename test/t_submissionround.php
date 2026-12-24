@@ -372,6 +372,7 @@ class SubmissionRound_Tester {
         $home = new Home_Page($user);
         $f = Closure::bind(function ($sr, $srf) {
             $deadlines = [];
+            /** @phan-suppress-next-line PhanUndeclaredMethod */
             $this->submission_round_deadlines($deadlines, $sr, $srf);
             return $deadlines;
         }, $home, Home_Page::class);
@@ -497,6 +498,7 @@ class SubmissionRound_Tester {
         $pt->set_edit_status(new PaperStatus($this->u_estrin), false);
         $f = Closure::bind(function () {
             ob_start();
+            /** @phan-suppress-next-line PhanUndeclaredMethod */
             $this->_print_edit_messages(false);
             return ob_get_clean();
         }, $pt, PaperTable::class);

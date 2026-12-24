@@ -388,7 +388,7 @@ class Work_Tester {
     function test_s3transfer_uploads_directly() {
         // s3transfer uploads documents itself, even when request-path uploads
         // are deferred to the work queue
-        require_once(SiteLoader::find("batch/s3transfer.php"));
+        require_once(SiteLoader::resolve("batch/s3transfer.php"));
         $this->conf->qe("delete from WorkItem");
         $this->conf->set_opt("s3ProcessWork", true);
         $doc = $this->save_document("work tester: s3transfer\n");

@@ -161,9 +161,9 @@ class Time_SearchTerm extends SearchTerm {
     static function closing_time(SearchTerm $st, PaperInfo $row) {
         $ts = $st->visit(function ($t, ...$args) use ($row) {
             if ($t instanceof And_SearchTerm) {
-                return min(...$args);
+                return min($args);
             } else if ($t instanceof Or_SearchTerm) {
-                return max(...$args);
+                return max($args);
             } else if ($t instanceof Time_SearchTerm && $t->before) {
                 return $t->timestamp($row) ?? INF;
             }

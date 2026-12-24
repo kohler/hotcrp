@@ -820,9 +820,8 @@ function encode_token($x, $format = "") {
     }
     if ($format === "V") {
         return preg_replace('/(\AA|[^A])A*\z/', '$1', $t);
-    } else {
-        return $t;
     }
+    return $t;
 }
 
 /** @param string $x

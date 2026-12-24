@@ -47,7 +47,7 @@ class Multiconference {
             $mao = $ma;
             $t = $ma->type;
             $match = $ma->match;
-            $p = null;
+            $p = $sp = null;
         } else {
             $mao = null;
             $sp = strpos($ma, " ");

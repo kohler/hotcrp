@@ -233,7 +233,7 @@ class Scope_Tester {
         // a conflict override changes what the chair can see, so applies
         // under tag:write
         $this->conf->qe("insert into PaperConflict (paperId, contactId, conflictType) values (1, ?, ?)",
-            $this->u_chair->contactId, Conflict::GENERAL);
+            $this->u_chair->contactId, Conflict::CT_DEFAULT);
         $p1 = $this->conf->checked_paper_by_id(1);
         $this->u_chair->set_scope("tag:write");
         xassert(!$this->u_chair->can_edit_tag($p1, "fart", null, 1));
@@ -1488,7 +1488,7 @@ class Scope_Tester {
                 xassert_eqq($au ? $au->email : null, $email, $where);
             } else {
                 xassert_eqq($jr ? $jr->status : null, 403, $where);
-                xassert_str_contains($jr ? $jr->content["message_list"][0]->message : "", "‘actas’", $where);
+                xassert_str_contains($jr ? $jr["message_list"][0]->message : "", "‘actas’", $where);
                 xassert_str_contains($jr ? $jr->header("WWW-Authenticate") ?? "" : "", 'scope="actas"', $where);
             }
         }
@@ -1731,6 +1731,7 @@ class Scope_Tester {
                 $this->conf->swap_viewer($old_viewer);
                 $this->u_chair->set_scope();
             }
+            '@phan-var-force Job_Token $tok';
             $tok = Job_Token::find($tok->salt, $this->conf);
             xassert_eqq($tok->data("exit_status"), 1);
             xassert_eqq($tok->data("valid"), false);

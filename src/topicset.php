@@ -361,6 +361,7 @@ class TopicSet implements ArrayAccess, IteratorAggregate, Countable {
     }
 
     function commit_auto_add() {
+        /** @phan-suppress-next-line PhanTypeComparisonFromArray */
         if (empty($this->_auto_add) || $this->conf->topic_set() !== $this) {
             return;
         }

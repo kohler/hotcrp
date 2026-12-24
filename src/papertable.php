@@ -626,8 +626,8 @@ class PaperTable {
         }
 
         $c = "<div class=\"{$divclass}";
-        if (($extra["divclass"] ?? "") !== "") {
-            $c .= " " . $extra["divclass"];
+        if (($dc = $extra["divclass"] ?? "") !== "") {
+            $c .= " " . $dc;
         }
         if ($fold) {
             $c .= " ui js-foldup";
@@ -2235,7 +2235,8 @@ class PaperTable {
                 }
             }
         }
-        if (($t = $this->messages_at(":main")) !== "") {
+        if ($this->edit_status
+            && ($t = $this->edit_status->feedback_html_at(":main")) !== "") {
             echo '<div class="pge">', $t, '</div>';
         }
     }
@@ -2684,7 +2685,7 @@ class PaperTable {
             }
             $reqov = $ov;
             if ($this->useRequest
-                && ($this->qreq["has_{$o->formid}"] || isset($this->qreq[$o->formid]))
+                && ($this->qreq["has_{$o->formid}"] || $this->qreq->has($o->formid))
                 && ($xov = $o->parse_qreq($this->prow, $this->qreq))) {
                 $reqov = $xov;
             }

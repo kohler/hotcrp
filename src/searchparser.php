@@ -371,6 +371,7 @@ class SearchParser {
                     // The `(` expression carries the keyword until it completes;
                     // see SearchExpr::complete_paren().
                     if ($nops >= $max_ops) {
+                        /** @phan-suppress-next-line PhanAccessReadOnlyProperty */
                         $this->overflow = true;
                         return null;
                     }
@@ -413,6 +414,7 @@ class SearchParser {
             }
 
             if ($nops >= $max_ops) {
+                /** @phan-suppress-next-line PhanAccessReadOnlyProperty */
                 $this->overflow = true;
                 return null;
             }

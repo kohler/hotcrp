@@ -1302,7 +1302,8 @@ class PaperAPI_Tester {
             xassert($u && $u->is_explicitly_disabled());
         } finally {
             $this->u_chair->set_scope();
-            if ($this->conf->checked_paper_by_id(1)->has_author($fresh)) {
+            $u = $this->conf->fresh_user_by_email($fresh);
+            if ($u && $this->conf->checked_paper_by_id(1)->has_author($u)) {
                 $jr = call_api("=paper", $this->u_chair, TestQreq::post_json(["pid" => 1, "contacts" => [$fresh => false]], ["p" => 1]));
                 xassert_eqq($jr->ok, true);
             }
@@ -1971,7 +1972,7 @@ class PaperAPI_Tester {
         $set_conflicts = function () use ($conf, $pid, $u_unlisted, $u_mjh) {
             foreach ([$u_unlisted, $u_mjh] as $u) {
                 $conf->qe("delete from PaperConflict where paperId=? and contactId=?", $pid, $u->contactId);
-                $conf->qe("insert into PaperConflict set paperId=?, contactId=?, conflictType=?", $pid, $u->contactId, Conflict::GENERAL);
+                $conf->qe("insert into PaperConflict set paperId=?, contactId=?, conflictType=?", $pid, $u->contactId, Conflict::CT_DEFAULT);
             }
         };
         $conflict_types = function () use ($conf, $pid, $u_unlisted, $u_mjh) {
@@ -1996,12 +1997,12 @@ class PaperAPI_Tester {
         xassert_eqq($jr->ok, true);
         xassert_in_eqq("title", $jr->change_list);
         xassert_not_in_eqq("pc_conflicts", $jr->change_list);
-        xassert_eqq($conflict_types(), [Conflict::GENERAL, Conflict::GENERAL]);
+        xassert_eqq($conflict_types(), [Conflict::CT_DEFAULT, Conflict::CT_DEFAULT]);
 
         // explicit `pc_conflicts` still remove visible conflicts
         $jr = call_api("=paper", $author, TestQreq::post_json(["pid" => $pid, "pc_conflicts" => (object) []], ["p" => $pid]));
         xassert_eqq($jr->ok, true);
-        xassert_eqq($conflict_types(), [Conflict::GENERAL, 0]);
+        xassert_eqq($conflict_types(), [Conflict::CT_DEFAULT, 0]);
 
         // with `privatePC`, the author can't see or change any PC conflict
         $set_conflicts();
@@ -2011,7 +2012,7 @@ class PaperAPI_Tester {
         xassert(!$author->can_view_pc());
         $jr = call_api("=paper", $author, TestQreq::post_json(["pid" => $pid, "pc_conflicts" => (object) []], ["p" => $pid]));
         xassert_eqq($jr->ok, true);
-        xassert_eqq($conflict_types(), [Conflict::GENERAL, Conflict::GENERAL]);
+        xassert_eqq($conflict_types(), [Conflict::CT_DEFAULT, Conflict::CT_DEFAULT]);
         $conf->set_opt("privatePC", null);
         Contact::update_rights();
 

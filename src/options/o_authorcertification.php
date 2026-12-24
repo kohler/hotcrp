@@ -225,8 +225,6 @@ use AuthorCertification_EntryList as ACEntryList;
 class AuthorCertification_PaperOption extends PaperOption {
     /** @var int */
     private $max_submissions;
-    /** @var list<string> */
-    private $max_submissions_problems;
 
     function __construct(Conf $conf, $args) {
         parent::__construct($conf, $args);
@@ -496,14 +494,14 @@ class AuthorCertification_PaperOption extends PaperOption {
 
     /** @param Contact $user
      * @param AuthorCertification_EntryList $entries
-     * @param list<MessageItem> &$msgs
+     * @param list<string> &$problems
      * @return bool */
-    private function resolve_max_submissions($user, $entries, &$msgs) {
+    private function resolve_max_submissions($user, $entries, &$problems) {
         if ($this->max_submissions <= 0
             || $entries->submission_count($user) < $this->max_submissions) {
             return true;
         }
-        $this->max_submissions_problems[] = $user->email;
+        $problems[] = $user->email;
         return false;
     }
 
@@ -519,7 +517,7 @@ class AuthorCertification_PaperOption extends PaperOption {
             $ne->uid = $ne->user ? $ne->user->contactId : 0;
         }
         $entries->set_option($this, $prow->paperId);
-        $this->max_submissions_problems = [];
+        $problems = [];
 
         $xentries = new AuthorCertification_EntryList;
         $baseov = $prow->base_option($this);
@@ -530,7 +528,7 @@ class AuthorCertification_PaperOption extends PaperOption {
                 && $basee->value !== $ne->value
                 && self::user_can_change($user, $prow, $ne->user->email)) {
                 if ($ne->value
-                    && $this->resolve_max_submissions($ne->user, $entries, $msgs)) {
+                    && $this->resolve_max_submissions($ne->user, $entries, $problems)) {
                     $xentries->append($ne);
                 }
             } else if ($basee->value) {
@@ -542,7 +540,7 @@ class AuthorCertification_PaperOption extends PaperOption {
                 && $ne->value
                 && !$xentries->find_by_id($ne->uid)
                 && self::user_can_change($user, $prow, $ne->user->email)
-                && $this->resolve_max_submissions($ne->user, $entries, $msgs)) {
+                && $this->resolve_max_submissions($ne->user, $entries, $problems)) {
                 $xentries->append($ne);
             }
         }
@@ -560,11 +558,10 @@ class AuthorCertification_PaperOption extends PaperOption {
         if (!empty($msgs)) {
             $ov->message_set()->append_list($msgs);
         }
-        foreach ($this->max_submissions_problems as $i => $email) {
+        foreach ($problems as $email) {
             $ov->error($this->max_submissions_error_for($email));
             $ov->inform($this->max_submissions_inform_for($email, "certify"));
         }
-        $this->max_submissions_problems = null;
         return $ov;
     }
 

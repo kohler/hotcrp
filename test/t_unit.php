@@ -2789,7 +2789,9 @@ class Unit_Tester {
 
     function test_paperidset_requires_integers() {
         // `sql_predicate` interpolates IDs, so non-integers are ignored
+        /** @phan-suppress-next-line PhanTypeMismatchArgumentProbablyReal */
         $set = (new PaperIDSet)->add_range("1 or 1=1", 100)->add_range(1, "5 or 1=1")
+            /** @phan-suppress-next-line PhanTypeMismatchArgument */
             ->add("2")->add_list([3, "4 or 1=1"]);
         xassert_eqq($set->ids(), [3]);
         xassert_eqq($set->sql_predicate("paperId"), "paperId=3");
@@ -3399,6 +3401,7 @@ class Unit_Tester {
         } finally {
             [$_GET, $_POST, $_FILES] = $saved;
         }
+        '@phan-var-force Qrequest $qreq';
         xassert(!$qreq->has_files());
         $errors = $qreq->annex("upload_errors") ?? [];
         xassert_eqq(count($errors), 1);
@@ -4155,6 +4158,7 @@ class Unit_Tester {
         xassert_eqq(str_replace("\r\n", "", $hdr), "Subject: " . str_repeat("ab ", 1000000) . "c");
     }
 
+    /** @suppress PhanAccessReadOnlyProperty */
     function test_expand_email_header_macros() {
         $conf = $this->conf;
         $save = [$conf->short_name, $conf->confid];

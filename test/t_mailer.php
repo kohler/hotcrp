@@ -1216,6 +1216,7 @@ class Mailer_Tester {
         $page = new Mail_Page($user, $qreq);
         $page->clean_request();
         $f = Closure::bind(function () {
+            /** @phan-suppress-next-line PhanUndeclaredProperty */
             return $this->recip->has_paper_ids() ? $this->recip->paper_ids() : null;
         }, $page, Mail_Page::class);
         return $f();

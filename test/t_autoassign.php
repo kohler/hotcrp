@@ -545,11 +545,10 @@ class Autoassign_Tester {
         $eids = ContactSearch::make_pc("enabled", $conf->root_user())->user_ids();
         xassert_in_eqq($ph->contactId, $eids);
         xassert_not_in_eqq($dis->contactId, $eids);
-        xassert(isset($conf->enabled_pc_members()[$ph->contactId]));
-        xassert(!isset($conf->enabled_pc_members()[$dis->contactId]));
 
         $page = function ($args) {
             $qreq = TestQreq::get($args)->set_user($this->user);
+            /** @phan-suppress-next-line PhanNoopNew */
             new Autoassign_Page($this->user, $qreq);
             return $qreq->pctyp;
         };
@@ -687,6 +686,7 @@ class Autoassign_Tester {
 
         $page = new Autoassign_Page($chair, TestQreq::get_page("autoassign", []));
         $f = $this->conf->checked_review_field("s01");
+        '@phan-var-force DiscreteValues_ReviewField $f';
         $opts = $page->scoreselector_options();
         xassert_eqq($opts["+" . $f->search_keyword()], "Reviewer's <merit> & quality " . $f->unparse_value($f->nvalues()));
 

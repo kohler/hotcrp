@@ -47,6 +47,7 @@ class Render_Batch {
     /** @var resource */
     private $_from_stream;
 
+    /** @param array<string,mixed> $arg */
     function __construct(?Contact $user, $arg) {
         if (isset($arg["color"]) || isset($arg["no-color"])) {
             $this->color = isset($arg["color"]);

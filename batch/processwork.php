@@ -24,6 +24,7 @@ class ProcessWork_Batch {
     /** @var int */
     private $nerrors = 0;
 
+    /** @param array<string,mixed> $arg */
     function __construct(?Conf $conf, $arg) {
         global $Opt;
         $Opt = $Opt ?? [];

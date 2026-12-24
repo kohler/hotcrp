@@ -67,7 +67,7 @@ class TestMubanal_Batch {
     private $_color;
     /** @var ?int */
     private $_doc_dtype;
-    /** @var list<array{string,list<string>,?object}> */
+    /** @var list<array{string,list<string>,?object,string}> */
     public $report = [];
     /** @var list<DocumentFileTree> */
     public $ftrees = [];
@@ -1051,10 +1051,10 @@ class TestMubanal_Batch {
                 }
                 if ($is_page) {
                     $files[$fname]["pages"][intval($m[1])] = [$ncols, $heading];
-                } else if ($files[$fname]["doc"] !== null
-                           && $files[$fname]["doc"][0] !== $ncols) {
+                } else if (($doc = $files[$fname]["doc"]) !== null
+                           && $doc[0] !== $ncols) {
                     fwrite(STDERR, "{$fn}:" . ($lineno + 1) . ": listed as "
-                        . $files[$fname]["doc"][0] . " and {$ncols} columns\n");
+                        . $doc[0] . " and {$ncols} columns\n");
                 } else {
                     $files[$fname]["doc"] = [$ncols, $heading];
                 }

@@ -435,6 +435,7 @@ class S3Client {
                            $finisher = "S3Result::success_finisher") {
         ++$this->request_count;
         $klass = $this->s3_key === "" ? "NullS3Result" : $this->result_class;
+        /** @phan-suppress-next-line PhanTypeMismatchReturn */
         return new $klass($this, $skey, $method, $args, $finisher);
     }
 

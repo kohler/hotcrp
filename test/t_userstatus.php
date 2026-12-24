@@ -692,6 +692,7 @@ class UserStatus_Tester {
         // and the log names the chair as actor, the bot as target
         $row = Dbl::fetch_first_row($conf->qe("select contactId, destContactId, action from ActionLog where destContactId=? order by logId desc limit 1",
                                               $bot->contactId));
+        '@phan-var-force list<?string> $row';
         xassert_eqq((int) $row[0], $chair->contactId);
         xassert_eqq((int) $row[1], $bot->contactId);
         // the log names the token, so a later reader can tell which credential
@@ -720,6 +721,7 @@ class UserStatus_Tester {
         xassert($us2->execute_update(), $us2->full_feedback_text());
         $row = Dbl::fetch_first_row($conf->qe("select contactId, destContactId, action from ActionLog where destContactId=? order by logId desc limit 1",
                                               $bot->contactId));
+        '@phan-var-force list<?string> $row';
         xassert_eqq($row[2], "Account edited: API tokens [revoked {$tok->abbreviation()}]");
         // and the token is no longer usable
         $tok2 = TokenInfo::find($tok->salt, $conf);
@@ -881,7 +883,7 @@ class UserStatus_Tester {
             xassert_eqq(in_array("Unlisted Visitor", $names, true), $sees, $viewer->email);
 
             // ...and the role label
-            $rh = Contact::role_html_for($acct->viewable_pc_roles($viewer));
+            $rh = Contact::role_html_for($acct->roles & $viewer->viewable_roles_mask());
             xassert_eqq($rh !== "", $sees, $viewer->email);
         }
 

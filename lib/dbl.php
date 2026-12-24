@@ -532,7 +532,7 @@ class Dbl {
 
     /** @param \mysqli $dblink
      * @param string $qstr
-     * @param list $argv
+     * @param array $argv
      * @return string */
     static private function format_query_args($dblink, $qstr, $argv) {
         $qpos = $argpos = 0;

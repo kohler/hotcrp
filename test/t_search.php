@@ -1752,6 +1752,7 @@ class Search_Tester {
         $nerrors = Dbl::$nerrors;
         $ids = array_fill(0, 2001, "1 or 1=1");
         $ids[] = "10 or 1=1";
+        /** @phan-suppress-next-line PhanTypeMismatchArgument */
         $ps = $this->conf->paper_set(["paperId" => $ids], $this->u_root);
         xassert_eqq(Dbl::$nerrors, $nerrors);
         xassert_eqq($ps->paper_ids(), []);
@@ -2109,9 +2110,9 @@ class Search_Tester {
         try {
             $others = [];
             for ($i = 1; $i <= 299; ++$i) {
-                $others[] = "token:" . encode_token($i * 7919, 5);
+                $others[] = "token:" . encode_token($i * 7919);
             }
-            $mine = "token:" . encode_token(8675309, 5);
+            $mine = "token:" . encode_token(8675309);
             $srch = new PaperSearch($this->u_root, join(" OR ", array_merge(array_slice($others, 0, 99), [$mine])));
             xassert(!$srch->has_problem());
             xassert_eqq($srch->paper_ids(), [1]);

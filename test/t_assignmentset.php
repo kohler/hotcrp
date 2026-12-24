@@ -281,7 +281,7 @@ class AssignmentSet_Tester {
         $conf->qe("update Paper set timeSubmitted=0 where paperId=?", $pid);
         $conf->save_refresh_setting("pc_seeall", null);
         $conf->qe("insert into PaperConflict set paperId=?, contactId=?, conflictType=? on duplicate key update conflictType=?",
-            $pid, $u->contactId, Conflict::GENERAL, Conflict::GENERAL);
+            $pid, $u->contactId, Conflict::CT_DEFAULT, Conflict::CT_DEFAULT);
         try {
             $prow = $conf->checked_paper_by_id($pid);
             xassert(!$u->can_view_paper($prow));

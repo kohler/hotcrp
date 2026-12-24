@@ -643,7 +643,7 @@ final class PaperStatus extends MessageSet {
         }
     }
 
-    /** @param 'status'|'final_status'|'decision' $field */
+    /** @param 'status'|'final_status'|'decision'|'tags' $field */
     private function status_change_at($field) {
         if (!in_array($field, $this->_xdiffs, true)) {
             $this->_xdiffs[] = $field;

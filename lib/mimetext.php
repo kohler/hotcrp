@@ -253,6 +253,7 @@ class MimeText {
         // group $words into emails
         $nw = count($words);
         for ($wi = 0; $wi < $nw; ) {
+            '@phan-var-force int $wi';
             $word1 = $words[$wi];
             if ($word1->type === self::ENCWORD_SEP) {
                 ++$wi;

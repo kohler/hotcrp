@@ -224,10 +224,11 @@ final class PaperIDSet implements Countable {
 
 
     /** Cut the segments into sorted, disjoint pieces, each owned by the
-     * segment that first added its IDs. */
+     * segment that first added its IDs.
+     * @return list<PaperIDSetRange> */
     private function finalize() {
         if ($this->pieces !== null) {
-            return;
+            return $this->pieces;
         }
         $this->sqlexpr_precise = null;
 
@@ -239,7 +240,7 @@ final class PaperIDSet implements Countable {
             }
             $this->pieces = $this->segs;
             $this->n = $n;
-            return;
+            return $this->pieces;
         }
 
         // otherwise, need to construct pieces
@@ -274,6 +275,7 @@ final class PaperIDSet implements Countable {
         }
         $this->pieces = $pieces;
         $this->n = $n;
+        return $this->pieces;
     }
 
     /** Emit pieces covering `[$x, $end)`, taking owners from `$heap`.
@@ -475,25 +477,25 @@ final class PaperIDSet implements Countable {
      * @param string $field
      * @return string */
     function sql_predicate($field) {
-        $this->finalize();
+        $pieces = $this->finalize();
         if ($this->sqlexpr_precise === false) {
-            return $this->imprecise_sqlexpr($field);
+            return $this->imprecise_sqlexpr($field, $pieces);
         }
         $this->sqlexpr_precise = true;
         if ($this->n === 0) {
             return "false";
-        } else if ($this->n <= 8 * count($this->pieces)
+        } else if ($this->n <= 8 * count($pieces)
                    && ($ids = $this->ids(self::MAX_SQL_IN)) !== null) {
             return $field . sql_in_int_list($ids);
         }
         $runs = $ids = [];
-        $n = count($this->pieces);
+        $n = count($pieces);
         for ($i = 0; $i !== $n; $i = $j) {
             $j = $i + 1;
-            while ($j !== $n && $this->pieces[$j - 1]->last === $this->pieces[$j]->first) {
+            while ($j !== $n && $pieces[$j - 1]->last === $pieces[$j]->first) {
                 ++$j;
             }
-            [$first, $last] = [$this->pieces[$i]->first, $this->pieces[$j - 1]->last];
+            [$first, $last] = [$pieces[$i]->first, $pieces[$j - 1]->last];
             if ($last === PHP_INT_MAX) {
                 $runs[] = "{$field}>={$first}";
             } else if ($last - $first === 1) {
@@ -504,7 +506,7 @@ final class PaperIDSet implements Countable {
             if (count($ids) > self::MAX_SQL_IN
                 || count($runs) + (empty($ids) ? 0 : 1) > self::MAX_SQL_RANGES) {
                 $this->sqlexpr_precise = false;
-                return $this->imprecise_sqlexpr($field);
+                return $this->imprecise_sqlexpr($field, $pieces);
             }
         }
         if (!empty($ids)) {
@@ -514,9 +516,10 @@ final class PaperIDSet implements Countable {
     }
 
     /** @param string $field
+     * @param list<PaperIDSetRange> $pieces
      * @return string */
-    private function imprecise_sqlexpr($field) {
-        [$first, $last] = [$this->pieces[0]->first, $this->pieces[count($this->pieces) - 1]->last];
+    private function imprecise_sqlexpr($field, $pieces) {
+        [$first, $last] = [$pieces[0]->first, $pieces[count($pieces) - 1]->last];
         if ($last === PHP_INT_MAX) {
             return "{$field}>={$first}";
         }

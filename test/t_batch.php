@@ -249,6 +249,7 @@ class Batch_Tester {
      * @return Upload_CLIBatch */
     private function parse_upload_args(...$argv) {
         $hcli = Hotcrapi_Batch::make_args(["hotcrapi.php", "--config", "none", "test"]);
+        /** @phan-suppress-next-line PhanTypeMismatchArgument */
         $arg = $hcli->getopt->parse(["hotcrapi.php", "--config", "none", "upload", ...$argv]);
         return Upload_CLIBatch::make_arg($hcli, $arg);
     }

@@ -833,6 +833,7 @@ class Conf {
     function set_viewer(Contact $viewer) {
         $this->_viewer = $viewer;
         if ($this === Conf::$main) {
+            /** @phan-suppress-next-line PhanAccessReadOnlyProperty */
             Contact::$main_user = $viewer;
         }
     }
@@ -2864,7 +2865,8 @@ class Conf {
     }
 
     /** @return bool
-     * @deprecated */
+     * @deprecated
+     * @suppress PhanDeprecatedFunction */
     function has_disabled_pc_members() {
         return count($this->pc_members()) !== count($this->enabled_pc_members());
     }
@@ -4932,7 +4934,7 @@ class Conf {
         }
     }
 
-    /** @param array{paperId?:list<int>|PaperIDSet} $options
+    /** @param array<string,mixed> $options
      * @return PaperInfoSet|Iterable<PaperInfo> */
     function paper_set($options, ?Contact $user = null) {
         $prows = new PaperInfoSet($this);

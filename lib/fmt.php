@@ -871,7 +871,8 @@ class Fmt {
         return null;
     }
 
-    /** @param string $s */
+    /** @param string $s
+     * @return mixed */
     private function resolve_requirement($s) {
         foreach ($this->_require_resolvers as $fn) {
             if (($v = call_user_func($fn, $s)))
@@ -882,7 +883,7 @@ class Fmt {
 
     /** @param string $s
      * @param list $args
-     * @param ?string &$val
+     * @param mixed &$val
      * @return bool */
     function test_requirement($s, $args, &$val) {
         $pos = 0;
@@ -926,6 +927,7 @@ class Fmt {
 
         if ($component !== null) {
             if (is_array($val)) {
+                /** @phan-suppress-next-line PhanTypeMismatchDimFetch */
                 $val = $val[$component] ?? null;
             } else if (is_object($val)) {
                 $val = $val->$component ?? null;

@@ -573,8 +573,9 @@ function xassert_eqq($actual, $expected, $rest = "") {
     return $ok;
 }
 
-/** @return bool */
-function xassert_neqq($actual, $nonexpected) {
+/** @param string $rest
+ * @return bool */
+function xassert_neqq($actual, $nonexpected, $rest = "") {
     $ok = $actual !== $nonexpected;
     if ($ok && is_float($nonexpected) && is_nan($nonexpected) && is_float($actual) && is_nan($actual)) {
         $ok = false;
@@ -582,13 +583,13 @@ function xassert_neqq($actual, $nonexpected) {
     if ($ok) {
         Xassert::succeed();
     } else {
-        Xassert::fail_with("expected !== " . xassert_var_export($actual));
+        Xassert::fail_with("expected !== " . xassert_var_export($actual) . "\n", $rest);
     }
     return $ok;
 }
 
-/** @param null|int|float|string $member
- * @param list<null|int|float|string> $list
+/** @param mixed $member
+ * @param list<mixed> $list
  * @return bool */
 function xassert_in_eqq($member, $list) {
     $ok = false;
@@ -607,8 +608,8 @@ function xassert_in_eqq($member, $list) {
     return $ok;
 }
 
-/** @param null|int|float|string $member
- * @param list<null|int|float|string> $list
+/** @param mixed $member
+ * @param list<mixed> $list
  * @return bool */
 function xassert_not_in_eqq($member, $list) {
     $ok = true;
@@ -627,8 +628,8 @@ function xassert_not_in_eqq($member, $list) {
     return $ok;
 }
 
-/** @param null|int|float|string $actual
- * @param null|int|float|string $expected
+/** @param null|int|float|string|array $actual
+ * @param null|int|float|string|array $expected
  * @return bool */
 function xassert_eq($actual, $expected) {
     $ok = $actual == $expected;
@@ -668,13 +669,14 @@ function xassert_lt($actual, $expected_bound) {
 
 /** @param null|int|float|string $actual
  * @param null|int|float|string $expected_bound
+ * @param string $rest
  * @return bool */
-function xassert_le($actual, $expected_bound) {
+function xassert_le($actual, $expected_bound, $rest = "") {
     $ok = $actual <= $expected_bound;
     if ($ok) {
         Xassert::succeed();
     } else {
-        Xassert::fail_match("expected <= ", $expected_bound, ", got ", $actual);
+        Xassert::fail_match("expected <= ", $expected_bound, ", got ", $actual, $rest);
     }
     return $ok;
 }
@@ -707,13 +709,14 @@ function xassert_gt($actual, $expected_bound) {
 
 /** @param string $haystack
  * @param string $needle
+ * @param string $rest
  * @return bool */
-function xassert_str_starts_with($haystack, $needle) {
+function xassert_str_starts_with($haystack, $needle, $rest = "") {
     $ok = str_starts_with($haystack, $needle);
     if ($ok) {
         Xassert::succeed();
     } else {
-        Xassert::fail_with("expected `{$haystack}` to start with `{$needle}`");
+        Xassert::fail_with("expected `{$haystack}` to start with `{$needle}`\n", $rest);
     }
     return $ok;
 }
@@ -732,9 +735,10 @@ function xassert_str_ends_with($haystack, $needle) {
 }
 
 /** @param string $haystack
- * @param string $needle
+ * @param string|list<string> $needle
+ * @param string $rest
  * @return bool */
-function xassert_str_contains($haystack, $needle) {
+function xassert_str_contains($haystack, $needle, $rest = "") {
     $ok = false;
     foreach (is_array($needle) ? $needle : [$needle] as $str) {
         $ok = $ok || str_contains($haystack, $str);
@@ -743,13 +747,13 @@ function xassert_str_contains($haystack, $needle) {
         Xassert::succeed();
     } else {
         $expect = join("` or `", is_array($needle) ? $needle : [$needle]);
-        Xassert::fail_with("expected `{$haystack}` to contain `{$expect}`");
+        Xassert::fail_with("expected `{$haystack}` to contain `{$expect}`\n", $rest);
     }
     return $ok;
 }
 
 /** @param string $haystack
- * @param string $needle
+ * @param string|list<string> $needle
  * @return bool */
 function xassert_not_str_contains($haystack, $needle) {
     $ok = true;

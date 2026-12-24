@@ -104,6 +104,7 @@ class MentionParser {
             foreach ($mxmlists as $listindex => $mxmlist) {
                 foreach ($mxmlist as $mxm) {
                     $u = $mxm->user;
+                    /** @phan-suppress-next-line PhanPossiblyUndeclaredVariable */
                     if (in_array($u->contactId, $matchuids, true)) {
                         continue;
                     }

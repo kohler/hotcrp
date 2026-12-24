@@ -1090,7 +1090,7 @@ class Cdb_Tester {
 
         $lu_jerome = $this->conf->user_by_email("jerome@gotten.edu");
         xassert_eqq($lu_jerome->cflags & Contact::CF_NEANONASCII, Contact::CF_NEANONASCII);
-        xassert_eqq($this->conf->fetch_ivalue("select cflags from ContactInfo where email='jerome@gotten.edu'") & Contact::CF_NEANONASCII, Contact::CF_NEANONASCII);
+        xassert_eqq((int) $this->conf->fetch_ivalue("select cflags from ContactInfo where email='jerome@gotten.edu'") & Contact::CF_NEANONASCII, Contact::CF_NEANONASCII);
     }
 
     /** Return `$email`'s roles in the contactdb, after pending updates.

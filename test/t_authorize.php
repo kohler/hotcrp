@@ -3954,6 +3954,8 @@ class Authorize_Tester {
             unset($_COOKIE["hotcrp-oauth-nonce-" . $ap["nonce"]]);
             HotCRP\OAuth_Page::$fetch_function = $old;
         }
+        '@phan-var-force HotCRP\OAuth_Page $oap';
+        '@phan-var-force list<MessageItem> $ml';
         return [$oap->success, $ap, $qs, $ml];
     }
 
@@ -5847,6 +5849,7 @@ class Authorize_Tester {
         $row = Dbl::fetch_first_row($this->conf->qe("select contactId, action from ActionLog where action like ? order by logId desc limit 1",
                                                     "%[{$gid}]%"));
         xassert_neqq($row, null);
+        '@phan-var-force list<?string> $row';
         xassert_eqq((int) $row[0], $this->u_chair->contactId);
         xassert_str_contains($row[1], "OAuth authorization");
     }
@@ -5930,6 +5933,7 @@ class Authorize_Tester {
     function test_grant_id_declines_other_shapes() {
         $mk = function ($salt) {
             $tok = new TokenInfo($this->conf, TokenInfo::BEARER);
+            /** @phan-suppress-next-line PhanAccessReadOnlyProperty */
             $tok->salt = $salt;
             return Authorization_Token::grant_id($tok);
         };

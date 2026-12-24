@@ -605,6 +605,7 @@ class Comments_Tester {
                 $found = $c;
         }
         xassert(!!$found);
+        '@phan-var-force object $found';
         xassert_eqq($found->text, "Visible comment");
 
         // GET with content=0 omits the comment text

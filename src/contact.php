@@ -2523,6 +2523,7 @@ final class Contact extends ContactPermissions implements JsonSerializable {
                 $qv[] = $overflow ? $value : null;
             } else if ($prop === "roles" && $this->$idk > 0) {
                 $qf[] = "{$prop}=({$prop}&~?)|?";
+                '@phan-var-force int $value';
                 $old_value = $this->_mod_undo[$prop] ?? 0;
                 $qv[] = ($old_value & ~$value) | self::roles_displaced_by($value);
                 $qv[] = ~$old_value & $value;
@@ -3717,7 +3718,7 @@ final class Contact extends ContactPermissions implements JsonSerializable {
     /** Return the reasons `$perm` would fail if the token's scope allowed
      * it, plus a note that the scope requires `$bits`.
      * @param int $bits
-     * @param callable():?FailureReason $permfunc
+     * @param callable():(?FailureReason) $permfunc
      * @param ?array<string,mixed> $rest
      * @return FailureReason */
     private function scope_failure_reason(PaperInfo $prow, $bits, $permfunc, $rest = null) {
@@ -5126,6 +5127,7 @@ final class Contact extends ContactPermissions implements JsonSerializable {
         if (!$this->can_manage($prow)
             && (!$opt->test_editable($prow)
                 || ($opt->id === PaperOption::PCCONFID
+                    /** @phan-suppress-next-line PhanUndeclaredMethod */
                     && !$opt->test_visible($prow)))) {
             return 0;
         }

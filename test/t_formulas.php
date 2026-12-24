@@ -1281,6 +1281,7 @@ class Formulas_Tester {
         } finally {
             restore_error_handler();
         }
+        '@phan-var-force array $j';
         return [$j, $warnings];
     }
 
@@ -1368,6 +1369,8 @@ class Formulas_Tester {
             restore_error_handler();
         }
         xassert_eqq($warnings, []);
+        '@phan-var-force mixed $v_lixia';
+        '@phan-var-force mixed $v_chair';
         xassert_eqq($v_lixia, true);      // lixia reviewed paper 19
         xassert_eqq($v_chair, null);      // the chair did not
 
@@ -1948,6 +1951,7 @@ class Formulas_Tester {
         xassert($fg->prepare());
         $ids = [];
         foreach ($fg->graph_json([])["data"] as $points) {
+            '@phan-var-force list<object> $points';
             foreach ($points as $pt) {
                 $ids[] = (string) $pt->id;
             }
@@ -2869,6 +2873,7 @@ class Formulas_Tester {
             $fg->add_dataset(new FormulaGraphDataset("1", "s", "", ""));
             xassert($fg->prepare());
             $j = json_decode(json_encode($fg->graph_json([])), true);
+            '@phan-var-force array $j';
             $xs = [];
             foreach ($j["data"] as $points) {
                 foreach ($points as $pt) {

@@ -24,7 +24,7 @@ class Messages_SettingParser extends SettingParser {
     /** Report problems at `$field` with a message expanded by `$expandf`:
      * invalid replacements, and format-6 text that does not clean.
      * @param string $field
-     * @param callable():?string $expandf */
+     * @param callable():(?string) $expandf */
     static function crosscheck_expansion(SettingValues $sv, $field, $expandf) {
         $fmt = $sv->conf->fmt();
         $errors = [];

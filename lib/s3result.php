@@ -102,6 +102,7 @@ abstract class S3Result {
     /** @return T */
     function finish() {
         $this->run();
+        /** @phan-suppress-next-line PhanTypeMismatchReturn */
         return call_user_func($this->finisher ?? "S3Result::success_finisher", $this);
     }
 }
